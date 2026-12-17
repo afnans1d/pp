@@ -112,8 +112,10 @@ function resolveEmbedUrl(rawUrl: string): string | null {
   return null;
 }
 
+const DEFAULT_VIDEO_URL = 'https://vid-5twi.onrender.com/';
+
 export const VideoStage: React.FC = React.memo(() => {
-  const [videoSrc, setVideoSrc] = useState<string | null>(null);
+  const [videoSrc, setVideoSrc] = useState<string | null>(DEFAULT_VIDEO_URL);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -449,20 +451,14 @@ export const VideoStage: React.FC = React.memo(() => {
             referrerPolicy="strict-origin-when-cross-origin"
           />
 
-          <div
-            className={`absolute top-3 left-3 flex items-center gap-1.5 z-20 transition-opacity duration-200 ${
-              isExpanded
-                ? 'opacity-90 hover:opacity-100'
-                : 'opacity-90 md:opacity-0 md:group-hover:opacity-100'
-            }`}
-          >
+          <div className="absolute top-3 left-3 flex items-center gap-1.5 z-20">
             {!isExpanded && (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 title="استبدال بملف فيديو"
                 aria-label="استبدال بملف فيديو"
-                className="w-9 h-9 rounded-xl liquid-glass-dock flex items-center justify-center text-[#3A2314] dark:text-stone-100 hover:scale-105 transition-transform cursor-pointer"
+                className="w-9 h-9 rounded-xl liquid-glass-dock flex items-center justify-center text-[#3A2314] dark:text-stone-100 opacity-90 md:opacity-0 md:group-hover:opacity-100 hover:scale-105 transition-all cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
               </button>
@@ -471,11 +467,9 @@ export const VideoStage: React.FC = React.memo(() => {
             <button
               type="button"
               onClick={toggleVideoExpand}
-              title={isExpanded ? 'إغلاق ملء الشاشة (ESC)' : 'تكبير الفيديو لملء الشاشة'}
-              aria-label={isExpanded ? 'إغلاق ملء الشاشة' : 'تكبير الفيديو لملء الشاشة'}
-              className={`h-9 rounded-xl liquid-glass-dock flex items-center justify-center gap-1.5 text-[#3A2314] dark:text-stone-100 hover:scale-105 transition-transform cursor-pointer ${
-                isExpanded ? 'px-3' : 'w-9'
-              }`}
+              title={isExpanded ? 'إغلاق ملء الشاشة (ESC)' : 'تشغيل وتكبير العرض بملء الشاشة'}
+              aria-label={isExpanded ? 'إغلاق ملء الشاشة' : 'تشغيل وتكبير العرض بملء الشاشة'}
+              className="h-9 px-3 rounded-xl liquid-glass-dock flex items-center justify-center gap-1.5 text-[#3A2314] dark:text-stone-100 opacity-95 hover:opacity-100 hover:scale-105 transition-all cursor-pointer"
             >
               {isExpanded ? (
                 <>
@@ -483,7 +477,10 @@ export const VideoStage: React.FC = React.memo(() => {
                   <span className="text-xs font-medium">إغلاق</span>
                 </>
               ) : (
-                <Maximize2 className="w-4 h-4" />
+                <>
+                  <Maximize2 className="w-4 h-4 text-[#A44756] dark:text-[#DFBE78]" />
+                  <span className="text-xs font-medium">تكبير</span>
+                </>
               )}
             </button>
 
@@ -493,7 +490,7 @@ export const VideoStage: React.FC = React.memo(() => {
                 onClick={handleClearVideo}
                 title="إزالة الفيديو"
                 aria-label="إزالة الفيديو"
-                className="w-9 h-9 rounded-xl liquid-glass-dock flex items-center justify-center text-[#A44756] dark:text-rose-300 hover:scale-105 transition-transform cursor-pointer"
+                className="w-9 h-9 rounded-xl liquid-glass-dock flex items-center justify-center text-[#A44756] dark:text-rose-300 opacity-90 md:opacity-0 md:group-hover:opacity-100 hover:scale-105 transition-all cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
