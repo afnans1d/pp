@@ -109,7 +109,92 @@ interface SlideRendererProps {
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
-export const SlideRenderer: React.FC<SlideRendererProps> = ({
+interface SlideStageShellProps {
+  children: React.ReactNode;
+  panelClassName?: string;
+  theme: SlideVisualTheme;
+  arabicNumber: string;
+  customEmblemUrl: string | null;
+  isPrintMode: boolean;
+}
+
+const SlideStageShell: React.FC<SlideStageShellProps> = ({
+  children,
+  panelClassName = 'w-[82%] h-[76%]',
+  theme,
+  arabicNumber,
+  customEmblemUrl,
+  isPrintMode,
+}) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (isPrintMode) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    e.currentTarget.style.setProperty('--pointer-x', `${x}%`);
+    e.currentTarget.style.setProperty('--pointer-y', `${y}%`);
+  };
+
+  return (
+    <div
+      onPointerMove={handlePointerMove}
+      className="relative w-full h-full overflow-hidden flex items-center justify-center"
+    >
+      {/* Full-bleed Impasto Painting Background with gentle zoom settle */}
+      <motion.img
+        src={theme.bg}
+        alt=""
+        referrerPolicy="no-referrer"
+        initial={isPrintMode ? false : {scale: 1.07, opacity: 0.85}}
+        animate={{scale: 1, opacity: 1}}
+        transition={{duration: 1.05, ease: EASE_OUT_EXPO}}
+        className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+      />
+
+      <div
+        className="absolute inset-0 bg-black/0 dark:bg-black/35 transition-colors duration-300 pointer-events-none"
+        aria-hidden="true"
+      />
+
+      {customEmblemUrl && (
+        <img
+          src={customEmblemUrl}
+          alt="شعار"
+          referrerPolicy="no-referrer"
+          className="absolute top-6 left-7 z-20 h-10 w-auto object-contain"
+        />
+      )}
+
+      <span
+        style={{color: theme.accentColor}}
+        className="absolute bottom-5 left-7 z-20 text-xs font-ui opacity-75 select-none dark:!text-[#F4F1EA]/75"
+      >
+        {arabicNumber}
+      </span>
+
+      {/* Frosted Blurred Glass Rectangle (opacity-only wrapper preserves native backdrop-filter in all browsers) */}
+      <motion.div
+        initial={isPrintMode ? false : {opacity: 0}}
+        animate={{opacity: 1}}
+        transition={{duration: 0.55, delay: 0.04, ease: EASE_OUT_EXPO}}
+        className={`frosted-glass-panel relative z-10 rounded-[2rem] flex flex-col justify-center ${panelClassName}`}
+      >
+        <div
+          className="glass-refract absolute inset-0 rounded-[2rem] pointer-events-none"
+          aria-hidden="true"
+        />
+        <div
+          className="video-stage-inner relative z-10 w-full h-full flex flex-col items-center"
+          style={{justifyContent: 'inherit'}}
+        >
+          {children}
+        </div>
+      </motion.div>
+    </div>
+  );
+};
+
+export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
   slide,
   customizations,
   isPrintMode = false,
@@ -119,13 +204,11 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
 
   const theme = SLIDE_THEMES[slide.id] || SLIDE_THEMES[1];
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-    if (isPrintMode) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 100;
-    const y = ((e.clientY - rect.top) / rect.height) * 100;
-    e.currentTarget.style.setProperty('--pointer-x', `${x}%`);
-    e.currentTarget.style.setProperty('--pointer-y', `${y}%`);
+  const shellProps = {
+    theme,
+    arabicNumber: slide.arabicNumber,
+    customEmblemUrl: customizations.customEmblemUrl,
+    isPrintMode,
   };
 
   /* Kinetic text reveal (blur-to-sharp + upward glide) */
@@ -148,67 +231,6 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
           transition: {duration: 0.65, delay, ease: EASE_OUT_EXPO},
         };
 
-  const SlideStageShell: React.FC<{
-    children: React.ReactNode;
-    panelClassName?: string;
-  }> = ({children, panelClassName = 'w-[82%] h-[76%]'}) => (
-    <div
-      onPointerMove={handlePointerMove}
-      className="relative w-full h-full overflow-hidden flex items-center justify-center"
-    >
-      {/* Full-bleed Impasto Painting Background with gentle zoom settle */}
-      <motion.img
-        src={theme.bg}
-        alt=""
-        referrerPolicy="no-referrer"
-        initial={isPrintMode ? false : {scale: 1.07, opacity: 0.85}}
-        animate={{scale: 1, opacity: 1}}
-        transition={{duration: 1.05, ease: EASE_OUT_EXPO}}
-        className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
-      />
-
-      <div
-        className="absolute inset-0 bg-black/0 dark:bg-black/35 transition-colors duration-300 pointer-events-none"
-        aria-hidden="true"
-      />
-
-      {customizations.customEmblemUrl && (
-        <img
-          src={customizations.customEmblemUrl}
-          alt="شعار"
-          referrerPolicy="no-referrer"
-          className="absolute top-6 left-7 z-20 h-10 w-auto object-contain"
-        />
-      )}
-
-      <span
-        style={{color: theme.accentColor}}
-        className="absolute bottom-5 left-7 z-20 text-xs font-ui opacity-75 select-none dark:!text-[#F4F1EA]/75"
-      >
-        {slide.arabicNumber}
-      </span>
-
-      {/* Frosted Blurred Glass Rectangle (opacity-only wrapper preserves native backdrop-filter in all browsers) */}
-      <motion.div
-        initial={isPrintMode ? false : {opacity: 0}}
-        animate={{opacity: 1}}
-        transition={{duration: 0.55, delay: 0.04, ease: EASE_OUT_EXPO}}
-        className={`frosted-glass-panel relative z-10 rounded-[2rem] flex flex-col justify-center ${panelClassName}`}
-      >
-        <div
-          className="glass-refract absolute inset-0 rounded-[2rem] pointer-events-none"
-          aria-hidden="true"
-        />
-        <div
-          className="relative z-10 w-full h-full flex flex-col items-center"
-          style={{justifyContent: 'inherit'}}
-        >
-          {children}
-        </div>
-      </motion.div>
-    </div>
-  );
-
   switch (slide.id) {
     /* =====================================================================
        ١- برنامج ميراث لحفظ السنة النبوية والمتون العلمية
@@ -216,7 +238,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
        ===================================================================== */
     case 1:
       return (
-        <SlideStageShell panelClassName="w-[82%] h-[74%] px-10 md:px-16 py-12 text-center items-center">
+        <SlideStageShell {...shellProps} panelClassName="w-[82%] h-[74%] px-10 md:px-16 py-12 text-center items-center">
           <motion.div
             {...lineMotion(0.16)}
             style={{backgroundColor: theme.ruleColor}}
@@ -254,7 +276,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
        ===================================================================== */
     case 2:
       return (
-        <SlideStageShell panelClassName="w-[78%] h-[70%] px-10 md:px-16 py-12 text-center items-center">
+        <SlideStageShell {...shellProps} panelClassName="w-[78%] h-[70%] px-10 md:px-16 py-12 text-center items-center">
           <motion.div
             {...textMotion(0.12, 16)}
             style={{borderColor: theme.accentColor}}
@@ -284,7 +306,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
        ===================================================================== */
     case 3:
       return (
-        <SlideStageShell panelClassName="w-[82%] h-[74%] px-10 md:px-16 py-12 text-center items-center">
+        <SlideStageShell {...shellProps} panelClassName="w-[82%] h-[74%] px-10 md:px-16 py-12 text-center items-center">
           <motion.h2
             {...textMotion(0.16, 28)}
             style={{color: theme.headingColor}}
@@ -343,7 +365,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
        ===================================================================== */
     case 4:
       return (
-        <SlideStageShell panelClassName="w-[86%] h-[84%] px-8 md:px-12 py-6 items-center">
+        <SlideStageShell {...shellProps} panelClassName="w-[86%] h-[84%] px-8 md:px-12 py-6 items-center">
           <motion.h2
             {...textMotion(0.14, 22)}
             style={{color: theme.headingColor}}
@@ -352,7 +374,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
             عرض فيديو إحصائية البرنامج
           </motion.h2>
 
-          <motion.div {...textMotion(0.24, 18)} className="w-full max-w-[74%]">
+          <motion.div {...textMotion(0.24, 18)} className="video-motion-host w-full max-w-[74%]">
             <VideoStage />
           </motion.div>
         </SlideStageShell>
@@ -363,7 +385,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
        ===================================================================== */
     case 5:
       return (
-        <SlideStageShell panelClassName="w-[78%] h-[70%] px-10 md:px-16 py-12 text-center items-center">
+        <SlideStageShell {...shellProps} panelClassName="w-[78%] h-[70%] px-10 md:px-16 py-12 text-center items-center">
           <motion.div
             {...lineMotion(0.16)}
             style={{backgroundColor: theme.ruleColor}}
@@ -394,7 +416,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
        ===================================================================== */
     case 6:
       return (
-        <SlideStageShell panelClassName="w-[80%] h-[72%] px-10 md:px-16 py-12 text-center items-center">
+        <SlideStageShell {...shellProps} panelClassName="w-[80%] h-[72%] px-10 md:px-16 py-12 text-center items-center">
           <motion.h2
             {...textMotion(0.16, 28)}
             style={{color: theme.headingColor}}
@@ -426,7 +448,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
        ===================================================================== */
     case 7:
       return (
-        <SlideStageShell panelClassName="w-[82%] h-[74%] px-10 md:px-16 py-12 text-center items-center">
+        <SlideStageShell {...shellProps} panelClassName="w-[82%] h-[74%] px-10 md:px-16 py-12 text-center items-center">
           <motion.h2
             {...textMotion(0.16, 28)}
             style={{color: theme.headingColor}}
@@ -486,7 +508,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
        ===================================================================== */
     case 8:
       return (
-        <SlideStageShell panelClassName="w-[82%] h-[72%] px-10 md:px-16 py-12 text-center items-center">
+        <SlideStageShell {...shellProps} panelClassName="w-[82%] h-[72%] px-10 md:px-16 py-12 text-center items-center">
           <motion.div
             {...textMotion(0.12, 16)}
             style={{borderColor: theme.accentColor}}
@@ -516,7 +538,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
        ===================================================================== */
     case 9:
       return (
-        <SlideStageShell panelClassName="w-[80%] h-[72%] px-10 md:px-16 py-12 text-center items-center">
+        <SlideStageShell {...shellProps} panelClassName="w-[80%] h-[72%] px-10 md:px-16 py-12 text-center items-center">
           <motion.h2
             {...textMotion(0.16, 28)}
             style={{color: theme.headingColor}}
@@ -569,7 +591,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
     case 10:
     default:
       return (
-        <SlideStageShell panelClassName="w-[84%] h-[82%] px-10 md:px-16 pt-8 pb-10 text-center items-center justify-between">
+        <SlideStageShell {...shellProps} panelClassName="w-[84%] h-[82%] px-10 md:px-16 pt-8 pb-10 text-center items-center justify-between">
           <div className="flex flex-col items-center">
             <motion.h2
               {...textMotion(0.14, 22)}
@@ -618,4 +640,4 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
         </SlideStageShell>
       );
   }
-};
+});

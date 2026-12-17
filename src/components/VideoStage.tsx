@@ -1,36 +1,83 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Film,
   Link2,
   Maximize2,
+  Minimize2,
   Pause,
   Play,
   Trash2,
   Upload,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import {clearSlideVideo, loadSlideVideo, saveSlideVideo} from '../utils/storage';
+
+type FullscreenEl = HTMLElement & {
+  webkitRequestFullscreen?: () => Promise<void> | void;
+};
+
+type FullscreenDoc = Document & {
+  webkitFullscreenElement?: Element | null;
+  webkitExitFullscreen?: () => Promise<void> | void;
+};
+
+type WebkitVideoEl = HTMLVideoElement & {
+  webkitEnterFullscreen?: () => void;
+};
+
+function parseYouTubeStartTime(raw: string | null): number | null {
+  if (!raw) return null;
+  if (/^\d+$/.test(raw)) return Number(raw);
+  const match = raw.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/i);
+  if (!match) return null;
+  const h = Number(match[1] || 0);
+  const m = Number(match[2] || 0);
+  const s = Number(match[3] || 0);
+  const total = h * 3600 + m * 60 + s;
+  return total > 0 ? total : null;
+}
+
+function buildYouTubeEmbed(id: string, startSec: number | null): string {
+  const params = new URLSearchParams({
+    rel: '0',
+    modestbranding: '1',
+    playsinline: '1',
+    fs: '1',
+  });
+  if (startSec && startSec > 0) {
+    params.set('start', String(startSec));
+  }
+  return `https://www.youtube.com/embed/${id}?${params.toString()}`;
+}
 
 function resolveEmbedUrl(rawUrl: string): string | null {
   try {
     const parsed = new URL(rawUrl);
     const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    const startSec =
+      parseYouTubeStartTime(parsed.searchParams.get('t')) ??
+      parseYouTubeStartTime(parsed.searchParams.get('start'));
 
     // YouTube: youtu.be/<id>
     if (host === 'youtu.be') {
       const id = parsed.pathname.split('/').filter(Boolean)[0];
-      if (id) return `https://www.youtube.com/embed/${id}?rel=0&modestbranding=1`;
+      if (id) return buildYouTubeEmbed(id, startSec);
     }
 
     // YouTube: youtube.com/watch?v=<id>, /shorts/<id>, /embed/<id>, /live/<id>
-    if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+    if (
+      host === 'youtube.com' ||
+      host === 'm.youtube.com' ||
+      host === 'youtube-nocookie.com'
+    ) {
       const v = parsed.searchParams.get('v');
-      if (v) return `https://www.youtube.com/embed/${v}?rel=0&modestbranding=1`;
+      if (v) return buildYouTubeEmbed(v, startSec);
 
       const parts = parsed.pathname.split('/').filter(Boolean);
       if (parts.length >= 2 && ['embed', 'shorts', 'live', 'v'].includes(parts[0])) {
-        return `https://www.youtube.com/embed/${parts[1]}?rel=0&modestbranding=1`;
+        return buildYouTubeEmbed(parts[1], startSec);
       }
     }
 
@@ -55,9 +102,8 @@ function resolveEmbedUrl(rawUrl: string): string | null {
   return null;
 }
 
-export const VideoStage: React.FC = () => {
+export const VideoStage: React.FC = React.memo(() => {
   const [videoSrc, setVideoSrc] = useState<string | null>(null);
-  const [fileName, setFileName] = useState<string>('');
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -67,11 +113,15 @@ export const VideoStage: React.FC = () => {
   const [showUrlForm, setShowUrlForm] = useState(false);
   const [urlInput, setUrlInput] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isNativeFullscreen, setIsNativeFullscreen] = useState(false);
+  const [isFallbackExpanded, setIsFallbackExpanded] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
+
+  const isExpanded = isNativeFullscreen || isFallbackExpanded;
 
   const embedUrl = useMemo(() => {
     if (!videoSrc || videoSrc.startsWith('blob:')) return null;
@@ -86,10 +136,8 @@ export const VideoStage: React.FC = () => {
         const objUrl = URL.createObjectURL(record.blob);
         objectUrlRef.current = objUrl;
         setVideoSrc(objUrl);
-        setFileName(record.fileName);
       } else if (record.url) {
         setVideoSrc(record.url);
-        setFileName(record.fileName);
       }
     });
 
@@ -101,6 +149,129 @@ export const VideoStage: React.FC = () => {
       }
     };
   }, []);
+
+  // Sync native Fullscreen API state without recreating DOM or iframe
+  useEffect(() => {
+    const doc = document as FullscreenDoc;
+    const handleFsChange = () => {
+      const fsEl = doc.fullscreenElement || doc.webkitFullscreenElement || null;
+      const activeHere = Boolean(containerRef.current && fsEl === containerRef.current);
+      setIsNativeFullscreen(activeHere);
+    };
+
+    document.addEventListener('fullscreenchange', handleFsChange);
+    document.addEventListener('webkitfullscreenchange', handleFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFsChange);
+      document.removeEventListener('webkitfullscreenchange', handleFsChange);
+    };
+  }, []);
+
+  // Apply root helper class while fallback 100vw x 100vh mode is active
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isFallbackExpanded) {
+      root.classList.add('video-fallback-expanded');
+    } else {
+      root.classList.remove('video-fallback-expanded');
+    }
+    return () => {
+      root.classList.remove('video-fallback-expanded');
+    };
+  }, [isFallbackExpanded]);
+
+  // Allow ESC key to close fallback expanded mode cleanly
+  useEffect(() => {
+    if (!isFallbackExpanded) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsFallbackExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, {capture: true});
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, {capture: true});
+    };
+  }, [isFallbackExpanded]);
+
+  const exitExpanded = useCallback(async () => {
+    const doc = document as FullscreenDoc;
+    setIsFallbackExpanded(false);
+    const fsEl = doc.fullscreenElement || doc.webkitFullscreenElement || null;
+    if (fsEl && fsEl === containerRef.current) {
+      try {
+        if (doc.exitFullscreen) {
+          await doc.exitFullscreen();
+        } else if (doc.webkitExitFullscreen) {
+          await doc.webkitExitFullscreen();
+        }
+      } catch {
+        // Ignore fullscreen exit errors
+      }
+    }
+  }, []);
+
+  const enterExpanded = useCallback(async () => {
+    const doc = document as FullscreenDoc;
+    const el = containerRef.current as FullscreenEl | null;
+    if (!el) return;
+
+    // If the presentation deck itself is already in fullscreen, use seamless 100vw x 100vh overlay
+    // so exiting video expand returns cleanly to Slide 4 without exiting presentation fullscreen.
+    const currentFs = doc.fullscreenElement || doc.webkitFullscreenElement || null;
+    if (currentFs && currentFs !== el) {
+      setIsFallbackExpanded(true);
+      return;
+    }
+
+    try {
+      if (el.requestFullscreen) {
+        await el.requestFullscreen();
+        window.setTimeout(() => {
+          const activeFs = doc.fullscreenElement || doc.webkitFullscreenElement || null;
+          if (!activeFs) {
+            setIsFallbackExpanded(true);
+          }
+        }, 140);
+        return;
+      }
+      if (el.webkitRequestFullscreen) {
+        await el.webkitRequestFullscreen();
+        window.setTimeout(() => {
+          const activeFs = doc.fullscreenElement || doc.webkitFullscreenElement || null;
+          if (!activeFs) {
+            setIsFallbackExpanded(true);
+          }
+        }, 140);
+        return;
+      }
+    } catch {
+      // Browser or iframe blocked Fullscreen API -> use 100vw x 100vh fallback below
+    }
+
+    // iOS Safari local <video> fallback
+    const vid = videoRef.current as WebkitVideoEl | null;
+    if (!embedUrl && vid?.webkitEnterFullscreen) {
+      try {
+        vid.webkitEnterFullscreen();
+        return;
+      } catch {
+        // Fall through to CSS expanded mode
+      }
+    }
+
+    setIsFallbackExpanded(true);
+  }, [embedUrl]);
+
+  const toggleVideoExpand = useCallback(() => {
+    if (isExpanded) {
+      void exitExpanded();
+    } else {
+      void enterExpanded();
+    }
+  }, [enterExpanded, exitExpanded, isExpanded]);
 
   const handleFileSelected = async (file: File) => {
     setErrorMsg(null);
@@ -115,7 +286,6 @@ export const VideoStage: React.FC = () => {
     const objUrl = URL.createObjectURL(file);
     objectUrlRef.current = objUrl;
     setVideoSrc(objUrl);
-    setFileName(file.name);
     setIsPlaying(false);
     setProgress(0);
     setCurrentTime(0);
@@ -137,7 +307,6 @@ export const VideoStage: React.FC = () => {
       objectUrlRef.current = null;
     }
     setVideoSrc(trimmed);
-    setFileName(trimmed);
     setShowUrlForm(false);
     setUrlInput('');
     setIsPlaying(false);
@@ -149,6 +318,9 @@ export const VideoStage: React.FC = () => {
   };
 
   const handleClearVideo = async () => {
+    if (isExpanded) {
+      await exitExpanded();
+    }
     if (videoRef.current) {
       videoRef.current.pause();
     }
@@ -157,7 +329,6 @@ export const VideoStage: React.FC = () => {
       objectUrlRef.current = null;
     }
     setVideoSrc(null);
-    setFileName('');
     setErrorMsg(null);
     setIsPlaying(false);
     setProgress(0);
@@ -195,16 +366,6 @@ export const VideoStage: React.FC = () => {
     setCurrentTime(targetTime);
   };
 
-  const handleVideoFullscreen = () => {
-    const el = containerRef.current;
-    if (!el) return;
-    if (document.fullscreenElement === el) {
-      document.exitFullscreen().catch(() => {});
-    } else {
-      el.requestFullscreen?.().catch(() => {});
-    }
-  };
-
   const formatTime = (sec: number) => {
     if (!Number.isFinite(sec)) return '00:00';
     const m = Math.floor(sec / 60);
@@ -215,8 +376,14 @@ export const VideoStage: React.FC = () => {
   return (
     <div
       ref={containerRef}
-      className={`liquid-glass glass-refract relative w-full max-w-4xl mx-auto rounded-3xl overflow-hidden transition-all duration-200 ${
-        isDragging ? 'ring-2 ring-emerald-700 dark:ring-amber-400 scale-[1.01]' : ''
+      className={`video-stage-root overflow-hidden transition-colors duration-200 ${
+        isFallbackExpanded
+          ? 'fixed inset-0 w-screen h-dvh z-[9999] max-w-none rounded-none border-0 bg-black flex items-center justify-center'
+          : isNativeFullscreen
+            ? 'w-screen h-screen max-w-none rounded-none border-0 bg-black flex items-center justify-center'
+            : `liquid-glass glass-refract relative w-full max-w-4xl mx-auto rounded-3xl ${
+                isDragging ? 'ring-2 ring-emerald-700 dark:ring-amber-400 scale-[1.01]' : ''
+              }`
       }`}
       onDragOver={(e) => {
         e.preventDefault();
@@ -242,48 +409,80 @@ export const VideoStage: React.FC = () => {
       />
 
       {videoSrc && embedUrl ? (
-        <div className="relative aspect-video bg-black group">
+        <div
+          className={`relative bg-black group ${
+            isExpanded ? 'w-full h-full' : 'aspect-video w-full'
+          }`}
+        >
           <iframe
+            key="video-embed-iframe"
             src={embedUrl}
             title="عرض فيديو إحصائية البرنامج"
             className="w-full h-full border-0"
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+            allow="fullscreen; autoplay; encrypted-media; picture-in-picture; accelerometer; gyroscope; clipboard-write"
             allowFullScreen
+            referrerPolicy="strict-origin-when-cross-origin"
           />
 
-          <div className="absolute top-3 left-3 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity duration-200 z-10">
+          <div
+            className={`absolute top-3 left-3 flex items-center gap-1.5 z-20 transition-opacity duration-200 ${
+              isExpanded
+                ? 'opacity-90 hover:opacity-100'
+                : 'opacity-90 md:opacity-0 md:group-hover:opacity-100'
+            }`}
+          >
+            {!isExpanded && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                title="استبدال بملف فيديو"
+                aria-label="استبدال بملف فيديو"
+                className="w-9 h-9 rounded-xl liquid-glass-dock flex items-center justify-center text-stone-900 dark:text-stone-100 hover:scale-105 transition-transform cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => fileInputRef.current?.click()}
-              title="استبدال بملف فيديو"
-              aria-label="استبدال بملف فيديو"
-              className="w-9 h-9 rounded-xl liquid-glass-dock flex items-center justify-center text-stone-900 dark:text-stone-100 hover:scale-105 transition-transform cursor-pointer"
+              onClick={toggleVideoExpand}
+              title={isExpanded ? 'إغلاق ملء الشاشة (ESC)' : 'تكبير الفيديو لملء الشاشة'}
+              aria-label={isExpanded ? 'إغلاق ملء الشاشة' : 'تكبير الفيديو لملء الشاشة'}
+              className={`h-9 rounded-xl liquid-glass-dock flex items-center justify-center gap-1.5 text-stone-900 dark:text-stone-100 hover:scale-105 transition-transform cursor-pointer ${
+                isExpanded ? 'px-3' : 'w-9'
+              }`}
             >
-              <Upload className="w-4 h-4" />
+              {isExpanded ? (
+                <>
+                  <X className="w-4 h-4" />
+                  <span className="text-xs font-medium">إغلاق</span>
+                </>
+              ) : (
+                <Maximize2 className="w-4 h-4" />
+              )}
             </button>
-            <button
-              type="button"
-              onClick={handleVideoFullscreen}
-              title="ملء الشاشة"
-              aria-label="ملء الشاشة"
-              className="w-9 h-9 rounded-xl liquid-glass-dock flex items-center justify-center text-stone-900 dark:text-stone-100 hover:scale-105 transition-transform cursor-pointer"
-            >
-              <Maximize2 className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={handleClearVideo}
-              title="إزالة الفيديو"
-              aria-label="إزالة الفيديو"
-              className="w-9 h-9 rounded-xl liquid-glass-dock flex items-center justify-center text-red-700 dark:text-red-300 hover:scale-105 transition-transform cursor-pointer"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
+
+            {!isExpanded && (
+              <button
+                type="button"
+                onClick={handleClearVideo}
+                title="إزالة الفيديو"
+                aria-label="إزالة الفيديو"
+                className="w-9 h-9 rounded-xl liquid-glass-dock flex items-center justify-center text-red-700 dark:text-red-300 hover:scale-105 transition-transform cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
       ) : videoSrc ? (
-        <div className="relative aspect-video bg-black/95 flex items-center justify-center group">
+        <div
+          className={`relative bg-black flex items-center justify-center group ${
+            isExpanded ? 'w-full h-full' : 'aspect-video w-full'
+          }`}
+        >
           <video
+            key="video-local-element"
             ref={videoRef}
             src={videoSrc}
             className="w-full h-full object-contain"
@@ -309,6 +508,19 @@ export const VideoStage: React.FC = () => {
             }}
           />
 
+          {isExpanded && (
+            <button
+              type="button"
+              onClick={toggleVideoExpand}
+              title="إغلاق ملء الشاشة (ESC)"
+              aria-label="إغلاق ملء الشاشة"
+              className="absolute top-4 left-4 z-20 px-3 h-9 rounded-xl liquid-glass-dock flex items-center justify-center gap-1.5 text-stone-900 dark:text-stone-100 opacity-90 hover:opacity-100 transition-opacity cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+              <span className="text-xs font-medium">إغلاق</span>
+            </button>
+          )}
+
           {!isPlaying && !errorMsg && (
             <button
               type="button"
@@ -320,10 +532,10 @@ export const VideoStage: React.FC = () => {
             </button>
           )}
 
-          {/* Liquid glass playback bar (hover-only while playing) */}
+          {/* Liquid glass playback bar */}
           <div
-            className={`absolute bottom-3 inset-x-3 rounded-2xl liquid-glass-dock px-4 py-2.5 flex items-center gap-3 text-stone-900 dark:text-stone-100 transition-opacity duration-200 ${
-              isPlaying ? 'opacity-0 group-hover:opacity-100' : 'opacity-100'
+            className={`absolute bottom-3 inset-x-3 rounded-2xl liquid-glass-dock px-4 py-2.5 flex items-center gap-3 text-stone-900 dark:text-stone-100 transition-opacity duration-200 z-20 ${
+              isPlaying ? 'opacity-90 md:opacity-0 md:group-hover:opacity-100' : 'opacity-100'
             }`}
             dir="ltr"
           >
@@ -360,33 +572,38 @@ export const VideoStage: React.FC = () => {
               {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             </button>
 
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              title="تبديل ملف الفيديو"
-              aria-label="تبديل ملف الفيديو"
-              className="p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-            >
-              <Upload className="w-4 h-4" />
-            </button>
+            {!isExpanded && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  title="تبديل ملف الفيديو"
+                  aria-label="تبديل ملف الفيديو"
+                  className="p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+                >
+                  <Upload className="w-4 h-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleClearVideo}
+                  title="إزالة الفيديو"
+                  aria-label="إزالة الفيديو"
+                  className="p-2 rounded-xl hover:bg-red-500/15 text-red-700 dark:text-red-300 transition-colors cursor-pointer shrink-0"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </>
+            )}
 
             <button
               type="button"
-              onClick={handleClearVideo}
-              title="إزالة الفيديو"
-              aria-label="إزالة الفيديو"
-              className="p-2 rounded-xl hover:bg-red-500/15 text-red-700 dark:text-red-300 transition-colors cursor-pointer shrink-0"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleVideoFullscreen}
-              aria-label="ملء الشاشة للفيديو"
+              onClick={toggleVideoExpand}
+              aria-label={isExpanded ? 'تصغير الفيديو' : 'ملء الشاشة للفيديو'}
+              title={isExpanded ? 'تصغير الفيديو (ESC)' : 'ملء الشاشة للفيديو'}
               className="p-2 rounded-xl hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
             >
-              <Maximize2 className="w-4 h-4" />
+              {isExpanded ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
             </button>
           </div>
         </div>
@@ -461,4 +678,4 @@ export const VideoStage: React.FC = () => {
       )}
     </div>
   );
-};
+});

@@ -56,8 +56,16 @@ export default function App() {
         active.tagName === 'TEXTAREA' ||
         active.tagName === 'SELECT' ||
         active.tagName === 'IFRAME' ||
+        active.tagName === 'VIDEO' ||
         active.isContentEditable)
     ) {
+      return;
+    }
+    const fsEl = document.fullscreenElement;
+    if (fsEl && fsEl !== document.documentElement) {
+      return;
+    }
+    if (document.documentElement.classList.contains('video-fallback-expanded')) {
       return;
     }
     try {
@@ -84,9 +92,12 @@ export default function App() {
     const rafId = requestAnimationFrame(focusStage);
 
     const onFsChange = () => {
-      setIsFullscreen(Boolean(document.fullscreenElement));
-      focusStage();
-      window.setTimeout(focusStage, 60);
+      const fsEl = document.fullscreenElement || (document as Document & {webkitFullscreenElement?: Element | null}).webkitFullscreenElement;
+      setIsFullscreen(fsEl === document.documentElement);
+      if (!fsEl || fsEl === document.documentElement) {
+        focusStage();
+        window.setTimeout(focusStage, 60);
+      }
     };
     const onResize = () => {
       focusStage();
@@ -99,12 +110,14 @@ export default function App() {
     };
 
     document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('resize', onResize);
     window.addEventListener('focus', onWindowFocus);
     return () => {
       cancelAnimationFrame(rafId);
       document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('focus', onWindowFocus);
@@ -157,6 +170,14 @@ export default function App() {
           target.tagName === 'SELECT' ||
           target.isContentEditable)
       ) {
+        return;
+      }
+
+      if (document.documentElement.classList.contains('video-fallback-expanded')) {
+        return;
+      }
+      const fsEl = document.fullscreenElement || (document as Document & {webkitFullscreenElement?: Element | null}).webkitFullscreenElement;
+      if (fsEl && fsEl !== document.documentElement) {
         return;
       }
 
@@ -231,6 +252,9 @@ export default function App() {
 
   const handleWheel = (e: React.WheelEvent<HTMLElement>) => {
     if (showOverview || showSettings) return;
+    if (document.documentElement.classList.contains('video-fallback-expanded')) return;
+    const fsEl = document.fullscreenElement || (document as Document & {webkitFullscreenElement?: Element | null}).webkitFullscreenElement;
+    if (fsEl && fsEl !== document.documentElement) return;
     if (Math.abs(e.deltaX) > 42 && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.4) {
       const now = Date.now();
       if (now - lastWheelNavRef.current < 480) return;
@@ -259,7 +283,13 @@ export default function App() {
         }}
         onMouseDown={(e) => {
           const t = e.target as HTMLElement | null;
-          if (!t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA' && t.tagName !== 'BUTTON')) {
+          if (
+            !t ||
+            (t.tagName !== 'INPUT' &&
+              t.tagName !== 'TEXTAREA' &&
+              t.tagName !== 'BUTTON' &&
+              !t.closest('.video-stage-root'))
+          ) {
             focusStage();
           }
         }}
@@ -271,6 +301,7 @@ export default function App() {
           if (touchStartXRef.current === null) return;
           const deltaX = (e.changedTouches[0]?.clientX ?? touchStartXRef.current) - touchStartXRef.current;
           touchStartXRef.current = null;
+          if (document.documentElement.classList.contains('video-fallback-expanded')) return;
           if (Math.abs(deltaX) > 48) {
             if (deltaX > 0) {
               goNext();
@@ -293,7 +324,7 @@ export default function App() {
               x: {type: 'spring', stiffness: 220, damping: 26, mass: 0.9},
               opacity: {duration: 0.28},
             }}
-            className="w-full h-full"
+            className="slide-motion-wrapper w-full h-full"
           >
             <SlideRenderer slide={currentSlide} customizations={customizations} />
           </motion.div>
