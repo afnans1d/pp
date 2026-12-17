@@ -382,7 +382,7 @@ export const VideoStage: React.FC = React.memo(() => {
           : isNativeFullscreen
             ? 'w-screen h-screen max-w-none rounded-none border-0 bg-black flex items-center justify-center'
             : `liquid-glass glass-refract relative w-full max-w-4xl mx-auto rounded-3xl ${
-                isDragging ? 'ring-2 ring-emerald-700 dark:ring-amber-400 scale-[1.01]' : ''
+                isDragging ? 'ring-2 ring-[#A44756] dark:ring-[#DFBE78] scale-[1.01]' : ''
               }`
       }`}
       onDragOver={(e) => {
@@ -437,7 +437,7 @@ export const VideoStage: React.FC = React.memo(() => {
                 onClick={() => fileInputRef.current?.click()}
                 title="استبدال بملف فيديو"
                 aria-label="استبدال بملف فيديو"
-                className="w-9 h-9 rounded-xl liquid-glass-dock flex items-center justify-center text-stone-900 dark:text-stone-100 hover:scale-105 transition-transform cursor-pointer"
+                className="w-9 h-9 rounded-xl liquid-glass-dock flex items-center justify-center text-[#3A2314] dark:text-stone-100 hover:scale-105 transition-transform cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
               </button>
@@ -448,7 +448,7 @@ export const VideoStage: React.FC = React.memo(() => {
               onClick={toggleVideoExpand}
               title={isExpanded ? 'إغلاق ملء الشاشة (ESC)' : 'تكبير الفيديو لملء الشاشة'}
               aria-label={isExpanded ? 'إغلاق ملء الشاشة' : 'تكبير الفيديو لملء الشاشة'}
-              className={`h-9 rounded-xl liquid-glass-dock flex items-center justify-center gap-1.5 text-stone-900 dark:text-stone-100 hover:scale-105 transition-transform cursor-pointer ${
+              className={`h-9 rounded-xl liquid-glass-dock flex items-center justify-center gap-1.5 text-[#3A2314] dark:text-stone-100 hover:scale-105 transition-transform cursor-pointer ${
                 isExpanded ? 'px-3' : 'w-9'
               }`}
             >
@@ -468,7 +468,7 @@ export const VideoStage: React.FC = React.memo(() => {
                 onClick={handleClearVideo}
                 title="إزالة الفيديو"
                 aria-label="إزالة الفيديو"
-                className="w-9 h-9 rounded-xl liquid-glass-dock flex items-center justify-center text-red-700 dark:text-red-300 hover:scale-105 transition-transform cursor-pointer"
+                className="w-9 h-9 rounded-xl liquid-glass-dock flex items-center justify-center text-[#A44756] dark:text-rose-300 hover:scale-105 transition-transform cursor-pointer"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
@@ -514,7 +514,7 @@ export const VideoStage: React.FC = React.memo(() => {
               onClick={toggleVideoExpand}
               title="إغلاق ملء الشاشة (ESC)"
               aria-label="إغلاق ملء الشاشة"
-              className="absolute top-4 left-4 z-20 px-3 h-9 rounded-xl liquid-glass-dock flex items-center justify-center gap-1.5 text-stone-900 dark:text-stone-100 opacity-90 hover:opacity-100 transition-opacity cursor-pointer"
+              className="absolute top-4 left-4 z-20 px-3 h-9 rounded-xl liquid-glass-dock flex items-center justify-center gap-1.5 text-[#3A2314] dark:text-stone-100 opacity-90 hover:opacity-100 transition-opacity cursor-pointer"
             >
               <X className="w-4 h-4" />
               <span className="text-xs font-medium">إغلاق</span>
@@ -526,7 +526,7 @@ export const VideoStage: React.FC = React.memo(() => {
               type="button"
               onClick={togglePlay}
               aria-label="تشغيل الفيديو"
-              className="absolute inset-0 m-auto w-20 h-20 rounded-full liquid-glass-dock flex items-center justify-center text-stone-900 dark:text-stone-50 hover:scale-105 transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-emerald-700"
+              className="absolute inset-0 m-auto w-20 h-20 rounded-full liquid-glass-dock flex items-center justify-center text-[#3A2314] dark:text-stone-50 hover:scale-105 transition-transform cursor-pointer focus-visible:outline-2 focus-visible:outline-[#A44756]"
             >
               <Play className="w-8 h-8 fill-current mr-[-3px]" />
             </button>
@@ -534,7 +534,7 @@ export const VideoStage: React.FC = React.memo(() => {
 
           {/* Liquid glass playback bar */}
           <div
-            className={`absolute bottom-3 inset-x-3 rounded-2xl liquid-glass-dock px-4 py-2.5 flex items-center gap-3 text-stone-900 dark:text-stone-100 transition-opacity duration-200 z-20 ${
+            className={`absolute bottom-3 inset-x-3 rounded-2xl liquid-glass-dock px-4 py-2.5 flex items-center gap-3 text-[#3A2314] dark:text-stone-100 transition-opacity duration-200 z-20 ${
               isPlaying ? 'opacity-90 md:opacity-0 md:group-hover:opacity-100' : 'opacity-100'
             }`}
             dir="ltr"
@@ -560,7 +560,7 @@ export const VideoStage: React.FC = React.memo(() => {
               value={progress}
               onChange={handleSeek}
               aria-label="تقديم وتأخير الفيديو"
-              className="flex-1 h-1.5 accent-emerald-800 dark:accent-amber-400 cursor-pointer"
+              className="flex-1 h-1.5 accent-[#A44756] dark:accent-[#DFBE78] cursor-pointer"
             />
 
             <button
@@ -589,7 +589,7 @@ export const VideoStage: React.FC = React.memo(() => {
                   onClick={handleClearVideo}
                   title="إزالة الفيديو"
                   aria-label="إزالة الفيديو"
-                  className="p-2 rounded-xl hover:bg-red-500/15 text-red-700 dark:text-red-300 transition-colors cursor-pointer shrink-0"
+                  className="p-2 rounded-xl hover:bg-[#A44756]/15 text-[#A44756] dark:text-rose-300 transition-colors cursor-pointer shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -609,14 +609,14 @@ export const VideoStage: React.FC = React.memo(() => {
         </div>
       ) : (
         <div className="aspect-video flex flex-col items-center justify-center p-8 text-center">
-          <div className="w-16 h-16 rounded-2xl liquid-glass-subtle flex items-center justify-center text-emerald-900 dark:text-amber-300 mb-5">
+          <div className="w-16 h-16 rounded-2xl liquid-glass-subtle border border-[#A44756]/25 flex items-center justify-center text-[#A44756] dark:text-[#DFBE78] mb-5">
             <Film className="w-7 h-7 stroke-[1.5]" />
           </div>
 
-          <p className="font-display text-xl md:text-2xl font-medium text-stone-900 dark:text-stone-100 mb-2">
+          <p className="font-display text-xl md:text-2xl font-bold text-[#3A2314] dark:text-[#F4F1EA] mb-2">
             إضافة فيديو الإحصائية
           </p>
-          <p className="text-sm text-stone-600 dark:text-stone-400 max-w-md mb-6 leading-relaxed">
+          <p className="text-sm text-[#4A3122]/85 dark:text-[#D4D0C5] max-w-md mb-6 leading-relaxed">
             اختر ملف الفيديو من جهازك أو أضف رابط يوتيوب ليُعرض مباشرة داخل الشريحة.
           </p>
 
@@ -624,7 +624,7 @@ export const VideoStage: React.FC = React.memo(() => {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="px-5 py-2.5 rounded-xl bg-emerald-900 text-stone-50 dark:bg-amber-400 dark:text-stone-950 text-sm font-medium hover:opacity-90 transition-opacity flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+              className="px-5 py-2.5 rounded-xl bg-[#3A2314] text-[#FAF7F2] hover:bg-[#4A2E1B] dark:bg-[#DFBE78] dark:text-[#23150C] text-sm font-medium transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Upload className="w-4 h-4" />
               <span>اختيار ملف فيديو من الجهاز</span>
@@ -633,9 +633,9 @@ export const VideoStage: React.FC = React.memo(() => {
             <button
               type="button"
               onClick={() => setShowUrlForm((v) => !v)}
-              className="px-4 py-2.5 rounded-xl liquid-glass-subtle text-stone-800 dark:text-stone-200 text-sm font-medium hover:bg-white/70 dark:hover:bg-white/10 transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+              className="px-4 py-2.5 rounded-xl liquid-glass-subtle border border-[#A44756]/30 text-[#3A2314] dark:text-[#F4F1EA] text-sm font-medium hover:bg-[#A44756]/10 dark:hover:bg-white/10 transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Link2 className="w-4 h-4" />
+              <Link2 className="w-4 h-4 text-[#A44756] dark:text-[#DFBE78]" />
               <span>إضافة رابط يوتيوب أو فيديو</span>
             </button>
           </div>
@@ -651,11 +651,11 @@ export const VideoStage: React.FC = React.memo(() => {
                 onChange={(e) => setUrlInput(e.target.value)}
                 placeholder="https://youtu.be/..."
                 dir="ltr"
-                className="flex-1 px-3.5 py-2 rounded-xl liquid-glass-subtle text-sm text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-emerald-800"
+                className="flex-1 px-3.5 py-2 rounded-xl liquid-glass-subtle border border-[#A44756]/25 text-sm text-[#3A2314] dark:text-[#F4F1EA] placeholder:text-[#4A3122]/45 focus:outline-none focus:ring-2 focus:ring-[#A44756]/55"
               />
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-emerald-900 text-white dark:bg-amber-400 dark:text-stone-950 text-sm font-medium cursor-pointer whitespace-nowrap shrink-0"
+                className="px-4 py-2 rounded-xl bg-[#A44756] text-white hover:bg-[#8E3A48] dark:bg-[#DFBE78] dark:text-[#23150C] text-sm font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 حفظ
               </button>
@@ -665,7 +665,7 @@ export const VideoStage: React.FC = React.memo(() => {
       )}
 
       {errorMsg && (
-        <div className="px-5 py-2.5 text-xs text-red-800 dark:text-red-200 bg-red-500/10 border-t border-red-500/20 text-center flex items-center justify-center gap-3">
+        <div className="px-5 py-2.5 text-xs text-[#7D2B39] dark:text-rose-200 bg-[#A44756]/10 border-t border-[#A44756]/20 text-center flex items-center justify-center gap-3">
           <span>{errorMsg}</span>
           <button
             type="button"

@@ -19,86 +19,91 @@ interface SlideVisualTheme {
   ruleColor: string;
 }
 
+const LOGO_INK_PRIMARY = '#3A2314'; // Deep espresso brown from Mirath calligraphy & book
+const LOGO_INK_ROSE = '#A44756';    // Warm dusty rose-coral ("لحمي") from Mirath feather & diamond accents
+const LOGO_INK_BODY = '#4A3122';    // Warm dark brown for body copy
+const LOGO_RULE_ROSE = 'rgba(164, 71, 86, 0.36)';
+
 const SLIDE_THEMES: Record<number, SlideVisualTheme> = {
   // Valley lake & sage pines
   1: {
     bg: PAINTING_VALLEY_LAKE,
-    headingColor: '#293227',
-    accentColor: '#5B513D',
-    bodyColor: '#363E32',
-    ruleColor: 'rgba(91, 81, 61, 0.35)',
+    headingColor: LOGO_INK_PRIMARY,
+    accentColor: LOGO_INK_ROSE,
+    bodyColor: LOGO_INK_BODY,
+    ruleColor: LOGO_RULE_ROSE,
   },
   // Luminous cream swirl
   2: {
     bg: PAINTING_CREAM_SWIRL,
-    headingColor: '#332C24',
-    accentColor: '#756247',
-    bodyColor: '#433B31',
-    ruleColor: 'rgba(117, 98, 71, 0.35)',
+    headingColor: LOGO_INK_PRIMARY,
+    accentColor: LOGO_INK_ROSE,
+    bodyColor: LOGO_INK_BODY,
+    ruleColor: LOGO_RULE_ROSE,
   },
   // Horizon sea-sage mist
   3: {
     bg: PAINTING_HORIZON_MIST,
-    headingColor: '#24312C',
-    accentColor: '#4A5F54',
-    bodyColor: '#32403B',
-    ruleColor: 'rgba(74, 95, 84, 0.35)',
+    headingColor: LOGO_INK_PRIMARY,
+    accentColor: LOGO_INK_ROSE,
+    bodyColor: LOGO_INK_BODY,
+    ruleColor: LOGO_RULE_ROSE,
   },
   // Warm sand beige swirl
   4: {
     bg: PAINTING_BEIGE_SWIRL,
-    headingColor: '#302921',
-    accentColor: '#6D5B44',
-    bodyColor: '#42392F',
-    ruleColor: 'rgba(109, 91, 68, 0.35)',
+    headingColor: LOGO_INK_PRIMARY,
+    accentColor: LOGO_INK_ROSE,
+    bodyColor: LOGO_INK_BODY,
+    ruleColor: LOGO_RULE_ROSE,
   },
   // Sage branches & buttercream blossoms
   5: {
     bg: PAINTING_BOTANICAL,
-    headingColor: '#273429',
-    accentColor: '#6B5B39',
-    bodyColor: '#354337',
-    ruleColor: 'rgba(107, 91, 57, 0.38)',
+    headingColor: LOGO_INK_PRIMARY,
+    accentColor: LOGO_INK_ROSE,
+    bodyColor: LOGO_INK_BODY,
+    ruleColor: LOGO_RULE_ROSE,
   },
   // Sage branches & buttercream blossoms
   6: {
     bg: PAINTING_BOTANICAL,
-    headingColor: '#273429',
-    accentColor: '#6D5B37',
-    bodyColor: '#354337',
-    ruleColor: 'rgba(109, 91, 55, 0.38)',
+    headingColor: LOGO_INK_PRIMARY,
+    accentColor: LOGO_INK_ROSE,
+    bodyColor: LOGO_INK_BODY,
+    ruleColor: LOGO_RULE_ROSE,
   },
   // Coastal sage shore & foam
   7: {
     bg: PAINTING_SHORE_FOAM,
-    headingColor: '#25312D',
-    accentColor: '#5D523D',
-    bodyColor: '#333F3B',
-    ruleColor: 'rgba(93, 82, 61, 0.35)',
+    headingColor: LOGO_INK_PRIMARY,
+    accentColor: LOGO_INK_ROSE,
+    bodyColor: LOGO_INK_BODY,
+    ruleColor: LOGO_RULE_ROSE,
   },
   // Valley lake & sage pines
   8: {
     bg: PAINTING_VALLEY_LAKE,
-    headingColor: '#293227',
-    accentColor: '#5B513D',
-    bodyColor: '#363E32',
-    ruleColor: 'rgba(91, 81, 61, 0.35)',
+    headingColor: LOGO_INK_PRIMARY,
+    accentColor: LOGO_INK_ROSE,
+    bodyColor: LOGO_INK_BODY,
+    ruleColor: LOGO_RULE_ROSE,
   },
   // Horizon sea-sage mist
   9: {
     bg: PAINTING_HORIZON_MIST,
-    headingColor: '#24312C',
-    accentColor: '#4A5F54',
-    bodyColor: '#32403B',
-    ruleColor: 'rgba(74, 95, 84, 0.35)',
+    headingColor: LOGO_INK_PRIMARY,
+    accentColor: LOGO_INK_ROSE,
+    bodyColor: LOGO_INK_BODY,
+    ruleColor: LOGO_RULE_ROSE,
   },
   // Cream swirl for Anan closing letter
   10: {
     bg: PAINTING_CREAM_SWIRL,
-    headingColor: '#2E2923',
-    accentColor: '#008B8B',
-    bodyColor: '#38322A',
-    ruleColor: 'rgba(117, 98, 71, 0.3)',
+    headingColor: LOGO_INK_PRIMARY,
+    accentColor: LOGO_INK_ROSE,
+    bodyColor: LOGO_INK_BODY,
+    ruleColor: LOGO_RULE_ROSE,
   },
 };
 
@@ -613,8 +618,8 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
           <div className="flex flex-col items-center">
             <motion.h2
               {...textMotion(0.14, 22)}
-              style={{color: theme.headingColor}}
-              className="font-display text-3xl sm:text-4xl lg:text-[2.65rem] font-bold dark:!text-[#F4F1EA]"
+              style={{color: theme.accentColor}}
+              className="font-display text-3xl sm:text-4xl lg:text-[2.65rem] font-bold dark:!text-[#DFBE78]"
             >
               شكر خاص
             </motion.h2>
@@ -641,16 +646,16 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
           <div className="my-auto space-y-5 max-w-3xl mx-auto text-center">
             <motion.p
               {...textMotion(0.38, 20)}
-              style={{color: theme.bodyColor}}
-              className="font-editorial text-base sm:text-lg lg:text-[1.28rem] leading-[1.9] dark:!text-[#F4F1EA]"
+              style={{color: theme.headingColor}}
+              className="font-editorial text-base sm:text-lg lg:text-[1.28rem] leading-[1.9] font-medium dark:!text-[#F4F1EA]"
             >
               لقد فتحت لنا الجمعية أبوابها وقلوبها، وسخرت إمكانياتها ، وقدمت كل سبل الدعم والتسهيلات، لإنجاح هذا البرنامج - بفضل الله- واستضافة حلقاته ، وبرنامجه الختامي ..
             </motion.p>
 
             <motion.p
               {...textMotion(0.5, 20)}
-              style={{color: theme.bodyColor}}
-              className="font-editorial text-base sm:text-lg lg:text-[1.28rem] leading-[1.9] dark:!text-[#F4F1EA]"
+              style={{color: theme.headingColor}}
+              className="font-editorial text-base sm:text-lg lg:text-[1.28rem] leading-[1.9] font-medium dark:!text-[#F4F1EA]"
             >
               فبإسم جمعية الدعوة وإدارة البرنامج ومعلماته وطالباته نتقدّم بوافر الشكر وعظيم الإمتنان لإدارة الجمعية ومنسوبيها ، سائلين الله أن يبارك في جهودهم ، وأن يجعل هذا الصرح المبارك منارة دائمة للعلم والخير والعطاء في محافظتنا ..
             </motion.p>
