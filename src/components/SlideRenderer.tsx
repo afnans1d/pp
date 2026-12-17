@@ -9,6 +9,7 @@ const PAINTING_BEIGE_SWIRL = '/assets/aistudio/________________________fd7edb21.
 const PAINTING_HORIZON_MIST = '/assets/aistudio/__________________________8e89b519.png';
 const PAINTING_VALLEY_LAKE = '/assets/aistudio/____________________________97732eeb.png';
 const PAINTING_SHORE_FOAM = '/assets/aistudio/________________________d10792a2.png';
+const MIRATH_LOGO_SRC = '/assets/aistudio/Elegant_Arabic_Calligraphy_Logo_430a490b.png';
 
 interface SlideVisualTheme {
   bg: string;
@@ -112,6 +113,7 @@ const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
 interface SlideStageShellProps {
   children: React.ReactNode;
   panelClassName?: string;
+  slideId: number;
   theme: SlideVisualTheme;
   arabicNumber: string;
   customEmblemUrl: string | null;
@@ -121,6 +123,7 @@ interface SlideStageShellProps {
 const SlideStageShell: React.FC<SlideStageShellProps> = ({
   children,
   panelClassName = 'w-[82%] h-[76%]',
+  slideId,
   theme,
   arabicNumber,
   customEmblemUrl,
@@ -183,6 +186,17 @@ const SlideStageShell: React.FC<SlideStageShellProps> = ({
           className="glass-refract absolute inset-0 rounded-[2rem] pointer-events-none"
           aria-hidden="true"
         />
+        {slideId !== 1 && (
+          <motion.img
+            src={MIRATH_LOGO_SRC}
+            alt="شعار برنامج ميراث"
+            referrerPolicy="no-referrer"
+            initial={isPrintMode ? false : {opacity: 0, scale: 0.94}}
+            animate={{opacity: 0.92, scale: 1}}
+            transition={{duration: 0.5, delay: 0.12, ease: EASE_OUT_EXPO}}
+            className="absolute top-5 right-6 sm:top-6 sm:right-7 z-20 h-9 sm:h-11 w-auto object-contain pointer-events-none select-none"
+          />
+        )}
         <div
           className="video-stage-inner relative z-10 w-full h-full flex flex-col items-center"
           style={{justifyContent: 'inherit'}}
@@ -205,6 +219,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
   const theme = SLIDE_THEMES[slide.id] || SLIDE_THEMES[1];
 
   const shellProps = {
+    slideId: slide.id,
     theme,
     arabicNumber: slide.arabicNumber,
     customEmblemUrl: customizations.customEmblemUrl,
@@ -238,33 +253,36 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
        ===================================================================== */
     case 1:
       return (
-        <SlideStageShell {...shellProps} panelClassName="w-[82%] h-[74%] px-10 md:px-16 py-12 text-center items-center">
-          <motion.div
-            {...lineMotion(0.16)}
-            style={{backgroundColor: theme.ruleColor}}
-            className="w-16 h-px mb-8 dark:!bg-[#DFBE78]/50"
-            aria-hidden="true"
+        <SlideStageShell {...shellProps} panelClassName="w-[82%] h-[78%] px-10 md:px-16 py-10 text-center items-center">
+          <motion.img
+            src={MIRATH_LOGO_SRC}
+            alt="شعار برنامج ميراث"
+            referrerPolicy="no-referrer"
+            initial={isPrintMode ? false : {opacity: 0, y: 16, scale: 0.96}}
+            animate={{opacity: 1, y: 0, scale: 1}}
+            transition={{duration: 0.65, delay: 0.1, ease: EASE_OUT_EXPO}}
+            className="h-24 sm:h-28 lg:h-32 w-auto object-contain mb-5 select-none pointer-events-none"
           />
 
           <motion.h1
-            {...textMotion(0.18, 28)}
+            {...textMotion(0.22, 26)}
             style={{color: theme.headingColor}}
-            className="font-display text-3xl sm:text-4xl lg:text-5xl xl:text-[3.35rem] font-bold leading-[1.4] max-w-4xl text-balance dark:!text-[#F4F1EA]"
+            className="font-display text-3xl sm:text-4xl lg:text-5xl xl:text-[3.2rem] font-bold leading-[1.4] max-w-4xl text-balance dark:!text-[#F4F1EA]"
           >
             برنامج ميراث لحفظ السنة النبوية والمتون العلمية
           </motion.h1>
 
           <motion.div
-            {...lineMotion(0.32)}
+            {...lineMotion(0.34)}
             style={{backgroundColor: theme.ruleColor}}
-            className="my-7 h-px w-28 dark:!bg-[#F4F1EA]/25"
+            className="my-5 h-px w-28 dark:!bg-[#F4F1EA]/25"
             aria-hidden="true"
           />
 
           <motion.p
-            {...textMotion(0.38, 22)}
+            {...textMotion(0.4, 20)}
             style={{color: theme.accentColor}}
-            className="font-editorial text-xl sm:text-2xl lg:text-[1.85rem] font-medium dark:!text-[#DFBE78]"
+            className="font-editorial text-xl sm:text-2xl lg:text-[1.8rem] font-medium dark:!text-[#DFBE78]"
           >
             - الفصل الأول لعام ١٤٤٨ هـ
           </motion.p>
