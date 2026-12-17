@@ -20,25 +20,16 @@ import {PresenterDrawer} from './components/PresenterDrawer';
 
 const slideVariants = {
   enter: (direction: number) => ({
-    x: direction > 0 ? -160 : 160,
-    rotateY: direction > 0 ? -6 : 6,
+    x: direction > 0 ? -120 : 120,
     opacity: 0,
-    scale: 0.96,
-    filter: 'blur(6px)',
   }),
   center: {
     x: 0,
-    rotateY: 0,
     opacity: 1,
-    scale: 1,
-    filter: 'blur(0px)',
   },
   exit: (direction: number) => ({
-    x: direction > 0 ? 160 : -160,
-    rotateY: direction > 0 ? 6 : -6,
+    x: direction > 0 ? 120 : -120,
     opacity: 0,
-    scale: 0.96,
-    filter: 'blur(6px)',
   }),
 };
 
@@ -260,7 +251,6 @@ export default function App() {
         ref={stageRef}
         tabIndex={0}
         dir="rtl"
-        style={{perspective: 1400}}
         onPointerEnter={() => {
           if (!document.hasFocus()) focusStage();
         }}
@@ -301,10 +291,7 @@ export default function App() {
             exit="exit"
             transition={{
               x: {type: 'spring', stiffness: 220, damping: 26, mass: 0.9},
-              rotateY: {type: 'spring', stiffness: 200, damping: 24},
               opacity: {duration: 0.28},
-              scale: {duration: 0.34, ease: [0.16, 1, 0.3, 1]},
-              filter: {duration: 0.25},
             }}
             className="w-full h-full"
           >

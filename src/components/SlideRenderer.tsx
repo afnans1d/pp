@@ -188,14 +188,23 @@ export const SlideRenderer: React.FC<SlideRendererProps> = ({
         {slide.arabicNumber}
       </span>
 
-      {/* Transparent Blurred Glass Rectangle */}
+      {/* Frosted Blurred Glass Rectangle (opacity-only wrapper preserves native backdrop-filter in all browsers) */}
       <motion.div
-        initial={isPrintMode ? false : {opacity: 0, scale: 0.95, y: 16}}
-        animate={{opacity: 1, scale: 1, y: 0}}
-        transition={{duration: 0.6, delay: 0.05, ease: EASE_OUT_EXPO}}
-        className={`frosted-glass-panel glass-refract relative z-10 rounded-[2rem] flex flex-col justify-center ${panelClassName}`}
+        initial={isPrintMode ? false : {opacity: 0}}
+        animate={{opacity: 1}}
+        transition={{duration: 0.55, delay: 0.04, ease: EASE_OUT_EXPO}}
+        className={`frosted-glass-panel relative z-10 rounded-[2rem] flex flex-col justify-center ${panelClassName}`}
       >
-        {children}
+        <div
+          className="glass-refract absolute inset-0 rounded-[2rem] pointer-events-none"
+          aria-hidden="true"
+        />
+        <div
+          className="relative z-10 w-full h-full flex flex-col items-center"
+          style={{justifyContent: 'inherit'}}
+        >
+          {children}
+        </div>
       </motion.div>
     </div>
   );
