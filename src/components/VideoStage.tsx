@@ -96,6 +96,16 @@ function resolveEmbedUrl(rawUrl: string): string | null {
         return `https://drive.google.com/file/d/${match[1]}/preview`;
       }
     }
+
+    // Direct video file URLs -> play with HTML5 <video> element
+    if (/\.(mp4|webm|mov|m4v|ogv|ogg)$/i.test(parsed.pathname)) {
+      return null;
+    }
+
+    // Any other http/https video webpage URL (e.g., https://vid-5twi.onrender.com/) -> embed in iframe
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
   } catch {
     return null;
   }
@@ -299,19 +309,34 @@ export const VideoStage: React.FC = React.memo(() => {
 
   const handleUrlSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = urlInput.trim();
-    if (!trimmed) return;
+    let normalized = urlInput.trim();
+    if (!normalized) return;
+    if (!/^https?:\/\//i.test(normalized)) {
+      normalized = `https://${normalized}`;
+    }
+    try {
+      const parsed = new URL(normalized);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        setErrorMsg('يرجى إدخال رابط موقع أو فيديو صالح.');
+        return;
+      }
+      normalized = parsed.toString();
+    } catch {
+      setErrorMsg('يرجى إدخال رابط موقع أو فيديو صالح.');
+      return;
+    }
+
     setErrorMsg(null);
     if (objectUrlRef.current) {
       URL.revokeObjectURL(objectUrlRef.current);
       objectUrlRef.current = null;
     }
-    setVideoSrc(trimmed);
+    setVideoSrc(normalized);
     setShowUrlForm(false);
     setUrlInput('');
     setIsPlaying(false);
     try {
-      await saveSlideVideo({url: trimmed, fileName: trimmed});
+      await saveSlideVideo({url: normalized, fileName: normalized});
     } catch {
       // Ignore storage error
     }
@@ -646,10 +671,11 @@ export const VideoStage: React.FC = React.memo(() => {
               className="mt-5 flex items-center gap-2 w-full max-w-md"
             >
               <input
-                type="url"
+                type="text"
+                inputMode="url"
                 value={urlInput}
                 onChange={(e) => setUrlInput(e.target.value)}
-                placeholder="https://youtu.be/..."
+                placeholder="https://youtu.be/... أو https://..."
                 dir="ltr"
                 className="flex-1 px-3.5 py-2 rounded-xl liquid-glass-subtle border border-[#A44756]/25 text-sm text-[#3A2314] dark:text-[#F4F1EA] placeholder:text-[#4A3122]/45 focus:outline-none focus:ring-2 focus:ring-[#A44756]/55"
               />
