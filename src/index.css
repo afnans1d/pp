@@ -1,0 +1,197 @@
+@import "@dawod/thmanyah-font-web/index.css";
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Thmanyah Serif Display", "Thmanyah Sans", Georgia, serif;
+    --font-serif-text: "Thmanyah Serif Text", "Thmanyah Sans", Georgia, serif;
+    --font-sans: "Thmanyah Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+    --stage-bg: #dad4c8;
+    --ink-primary: #1b221f;
+    --ink-secondary: #39443f;
+    --ink-accent: #2f5243;
+  }
+
+  .dark {
+    --stage-bg: #101413;
+    --ink-primary: #f4f1ea;
+    --ink-secondary: #d4d0c5;
+    --ink-accent: #dfbe78;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    background-color: var(--stage-bg);
+    color: var(--ink-primary);
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-editorial {
+  font-family: var(--font-serif-text);
+}
+
+.font-ui {
+  font-family: var(--font-sans);
+}
+
+/* True Transparent iOS 26 Frosted Glass Rectangle */
+.frosted-glass-panel {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.34) 0%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  box-shadow:
+    0 24px 60px -15px rgba(24, 30, 26, 0.18),
+    0 4px 16px -4px rgba(24, 30, 26, 0.08),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, 0.78),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.22);
+}
+
+.dark .frosted-glass-panel {
+  background: linear-gradient(
+    135deg,
+    rgba(20, 26, 24, 0.48) 0%,
+    rgba(16, 20, 19, 0.34) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    0 24px 60px -15px rgba(0, 0, 0, 0.52),
+    inset 0 1.5px 0 0 rgba(255, 255, 255, 0.22),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Specular pointer sheen on glass */
+.glass-refract {
+  position: relative;
+  overflow: hidden;
+}
+
+.glass-refract::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    680px circle at var(--pointer-x, 50%) var(--pointer-y, 20%),
+    rgba(255, 255, 255, 0.28),
+    transparent 55%
+  );
+  opacity: 0.75;
+  transition: opacity 250ms ease;
+}
+
+.dark .glass-refract::before {
+  background: radial-gradient(
+    680px circle at var(--pointer-x, 50%) var(--pointer-y, 20%),
+    rgba(255, 255, 255, 0.1),
+    transparent 55%
+  );
+}
+
+.liquid-glass {
+  background: rgba(246, 243, 236, 0.88);
+  backdrop-filter: blur(26px);
+  -webkit-backdrop-filter: blur(26px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: 0 24px 60px -15px rgba(24, 30, 26, 0.28);
+}
+
+.dark .liquid-glass {
+  background: rgba(24, 30, 28, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.liquid-glass-subtle {
+  background: rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+}
+
+.dark .liquid-glass-subtle {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.liquid-glass-dock {
+  background: rgba(246, 243, 236, 0.68);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 16px 36px -10px rgba(24, 30, 26, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.dark .liquid-glass-dock {
+  background: rgba(22, 27, 25, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@page {
+  size: 13.333in 7.5in;
+  margin: 0;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    width: auto !important;
+    overflow: visible !important;
+    background: white !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-deck {
+    display: block !important;
+  }
+
+  .print-slide-page {
+    width: 13.333in;
+    height: 7.5in;
+    page-break-after: always;
+    break-after: page;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .print-slide-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

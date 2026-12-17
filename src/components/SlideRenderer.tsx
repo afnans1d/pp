@@ -1,0 +1,612 @@
+import React, {useState} from 'react';
+import {motion} from 'motion/react';
+import {PresenterCustomizations, SlideDefinition} from '../types/slides';
+import {VideoStage} from './VideoStage';
+
+const PAINTING_CREAM_SWIRL = '/assets/aistudio/_____________________51ee0395.png';
+const PAINTING_BOTANICAL = '/assets/aistudio/__________________________bbdb3d4c.png';
+const PAINTING_BEIGE_SWIRL = '/assets/aistudio/________________________fd7edb21.png';
+const PAINTING_HORIZON_MIST = '/assets/aistudio/__________________________8e89b519.png';
+const PAINTING_VALLEY_LAKE = '/assets/aistudio/____________________________97732eeb.png';
+const PAINTING_SHORE_FOAM = '/assets/aistudio/________________________d10792a2.png';
+
+interface SlideVisualTheme {
+  bg: string;
+  headingColor: string;
+  accentColor: string;
+  bodyColor: string;
+  ruleColor: string;
+}
+
+const SLIDE_THEMES: Record<number, SlideVisualTheme> = {
+  // Valley lake & sage pines
+  1: {
+    bg: PAINTING_VALLEY_LAKE,
+    headingColor: '#293227',
+    accentColor: '#5B513D',
+    bodyColor: '#363E32',
+    ruleColor: 'rgba(91, 81, 61, 0.35)',
+  },
+  // Luminous cream swirl
+  2: {
+    bg: PAINTING_CREAM_SWIRL,
+    headingColor: '#332C24',
+    accentColor: '#756247',
+    bodyColor: '#433B31',
+    ruleColor: 'rgba(117, 98, 71, 0.35)',
+  },
+  // Horizon sea-sage mist
+  3: {
+    bg: PAINTING_HORIZON_MIST,
+    headingColor: '#24312C',
+    accentColor: '#4A5F54',
+    bodyColor: '#32403B',
+    ruleColor: 'rgba(74, 95, 84, 0.35)',
+  },
+  // Warm sand beige swirl
+  4: {
+    bg: PAINTING_BEIGE_SWIRL,
+    headingColor: '#302921',
+    accentColor: '#6D5B44',
+    bodyColor: '#42392F',
+    ruleColor: 'rgba(109, 91, 68, 0.35)',
+  },
+  // Sage branches & buttercream blossoms
+  5: {
+    bg: PAINTING_BOTANICAL,
+    headingColor: '#273429',
+    accentColor: '#6B5B39',
+    bodyColor: '#354337',
+    ruleColor: 'rgba(107, 91, 57, 0.38)',
+  },
+  // Sage branches & buttercream blossoms
+  6: {
+    bg: PAINTING_BOTANICAL,
+    headingColor: '#273429',
+    accentColor: '#6D5B37',
+    bodyColor: '#354337',
+    ruleColor: 'rgba(109, 91, 55, 0.38)',
+  },
+  // Coastal sage shore & foam
+  7: {
+    bg: PAINTING_SHORE_FOAM,
+    headingColor: '#25312D',
+    accentColor: '#5D523D',
+    bodyColor: '#333F3B',
+    ruleColor: 'rgba(93, 82, 61, 0.35)',
+  },
+  // Valley lake & sage pines
+  8: {
+    bg: PAINTING_VALLEY_LAKE,
+    headingColor: '#293227',
+    accentColor: '#5B513D',
+    bodyColor: '#363E32',
+    ruleColor: 'rgba(91, 81, 61, 0.35)',
+  },
+  // Horizon sea-sage mist
+  9: {
+    bg: PAINTING_HORIZON_MIST,
+    headingColor: '#24312C',
+    accentColor: '#4A5F54',
+    bodyColor: '#32403B',
+    ruleColor: 'rgba(74, 95, 84, 0.35)',
+  },
+  // Cream swirl for Anan closing letter
+  10: {
+    bg: PAINTING_CREAM_SWIRL,
+    headingColor: '#2E2923',
+    accentColor: '#008B8B',
+    bodyColor: '#38322A',
+    ruleColor: 'rgba(117, 98, 71, 0.3)',
+  },
+};
+
+interface SlideRendererProps {
+  slide: SlideDefinition;
+  customizations: PresenterCustomizations;
+  isPrintMode?: boolean;
+}
+
+const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
+
+export const SlideRenderer: React.FC<SlideRendererProps> = ({
+  slide,
+  customizations,
+  isPrintMode = false,
+}) => {
+  const [activeTeacherIdx, setActiveTeacherIdx] = useState<number | null>(null);
+  const [activeSegmentIdx, setActiveSegmentIdx] = useState<number | null>(null);
+
+  const theme = SLIDE_THEMES[slide.id] || SLIDE_THEMES[1];
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (isPrintMode) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    e.currentTarget.style.setProperty('--pointer-x', `${x}%`);
+    e.currentTarget.style.setProperty('--pointer-y', `${y}%`);
+  };
+
+  /* Kinetic text reveal (blur-to-sharp + upward glide) */
+  const textMotion = (delay = 0.14, y = 26) =>
+    isPrintMode
+      ? {}
+      : {
+          initial: {opacity: 0, y, filter: 'blur(8px)'},
+          animate: {opacity: 1, y: 0, filter: 'blur(0px)'},
+          transition: {duration: 0.72, delay, ease: EASE_OUT_EXPO},
+        };
+
+  /* Kinetic hairline draw */
+  const lineMotion = (delay = 0.24) =>
+    isPrintMode
+      ? {}
+      : {
+          initial: {scaleX: 0, opacity: 0},
+          animate: {scaleX: 1, opacity: 1},
+          transition: {duration: 0.65, delay, ease: EASE_OUT_EXPO},
+        };
+
+  const SlideStageShell: React.FC<{
+    children: React.ReactNode;
+    panelClassName?: string;
+  }> = ({children, panelClassName = 'w-[82%] h-[76%]'}) => (
+    <div
+      onPointerMove={handlePointerMove}
+      className="relative w-full h-full overflow-hidden flex items-center justify-center"
+    >
+      {/* Full-bleed Impasto Painting Background with gentle zoom settle */}
+      <motion.img
+        src={theme.bg}
+        alt=""
+        referrerPolicy="no-referrer"
+        initial={isPrintMode ? false : {scale: 1.07, opacity: 0.85}}
+        animate={{scale: 1, opacity: 1}}
+        transition={{duration: 1.05, ease: EASE_OUT_EXPO}}
+        className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+      />
+
+      <div
+        className="absolute inset-0 bg-black/0 dark:bg-black/35 transition-colors duration-300 pointer-events-none"
+        aria-hidden="true"
+      />
+
+      {customizations.customEmblemUrl && (
+        <img
+          src={customizations.customEmblemUrl}
+          alt="شعار"
+          referrerPolicy="no-referrer"
+          className="absolute top-6 left-7 z-20 h-10 w-auto object-contain"
+        />
+      )}
+
+      <span
+        style={{color: theme.accentColor}}
+        className="absolute bottom-5 left-7 z-20 text-xs font-ui opacity-75 select-none dark:!text-[#F4F1EA]/75"
+      >
+        {slide.arabicNumber}
+      </span>
+
+      {/* Transparent Blurred Glass Rectangle */}
+      <motion.div
+        initial={isPrintMode ? false : {opacity: 0, scale: 0.95, y: 16}}
+        animate={{opacity: 1, scale: 1, y: 0}}
+        transition={{duration: 0.6, delay: 0.05, ease: EASE_OUT_EXPO}}
+        className={`frosted-glass-panel glass-refract relative z-10 rounded-[2rem] flex flex-col justify-center ${panelClassName}`}
+      >
+        {children}
+      </motion.div>
+    </div>
+  );
+
+  switch (slide.id) {
+    /* =====================================================================
+       ١- برنامج ميراث لحفظ السنة النبوية والمتون العلمية
+       - الفصل الأول لعام ١٤٤٨ هـ
+       ===================================================================== */
+    case 1:
+      return (
+        <SlideStageShell panelClassName="w-[82%] h-[74%] px-10 md:px-16 py-12 text-center items-center">
+          <motion.div
+            {...lineMotion(0.16)}
+            style={{backgroundColor: theme.ruleColor}}
+            className="w-16 h-px mb-8 dark:!bg-[#DFBE78]/50"
+            aria-hidden="true"
+          />
+
+          <motion.h1
+            {...textMotion(0.18, 28)}
+            style={{color: theme.headingColor}}
+            className="font-display text-3xl sm:text-4xl lg:text-5xl xl:text-[3.35rem] font-bold leading-[1.4] max-w-4xl text-balance dark:!text-[#F4F1EA]"
+          >
+            برنامج ميراث لحفظ السنة النبوية والمتون العلمية
+          </motion.h1>
+
+          <motion.div
+            {...lineMotion(0.32)}
+            style={{backgroundColor: theme.ruleColor}}
+            className="my-7 h-px w-28 dark:!bg-[#F4F1EA]/25"
+            aria-hidden="true"
+          />
+
+          <motion.p
+            {...textMotion(0.38, 22)}
+            style={{color: theme.accentColor}}
+            className="font-editorial text-xl sm:text-2xl lg:text-[1.85rem] font-medium dark:!text-[#DFBE78]"
+          >
+            - الفصل الأول لعام ١٤٤٨ هـ
+          </motion.p>
+        </SlideStageShell>
+      );
+
+    /* =====================================================================
+       ٢- ( نور على نور)
+       ===================================================================== */
+    case 2:
+      return (
+        <SlideStageShell panelClassName="w-[78%] h-[70%] px-10 md:px-16 py-12 text-center items-center">
+          <motion.div
+            {...textMotion(0.12, 16)}
+            style={{borderColor: theme.accentColor}}
+            className="w-2.5 h-2.5 rotate-45 border opacity-65 mb-8 dark:!border-[#DFBE78]/70"
+            aria-hidden="true"
+          />
+
+          <motion.h2
+            {...textMotion(0.2, 30)}
+            style={{color: theme.headingColor}}
+            className="font-display text-5xl sm:text-6xl lg:text-[4.5rem] font-bold text-balance dark:!text-[#F4F1EA]"
+          >
+            ( نور على نور)
+          </motion.h2>
+
+          <motion.div
+            {...lineMotion(0.34)}
+            style={{backgroundColor: theme.ruleColor}}
+            className="mt-8 h-px w-32 dark:!bg-[#F4F1EA]/25"
+            aria-hidden="true"
+          />
+        </SlideStageShell>
+      );
+
+    /* =====================================================================
+       ٣- رؤية ورسالة
+       ===================================================================== */
+    case 3:
+      return (
+        <SlideStageShell panelClassName="w-[82%] h-[74%] px-10 md:px-16 py-12 text-center items-center">
+          <motion.h2
+            {...textMotion(0.16, 28)}
+            style={{color: theme.headingColor}}
+            className="font-display text-5xl sm:text-6xl lg:text-[4.25rem] font-bold text-balance dark:!text-[#F4F1EA]"
+          >
+            رؤية ورسالة
+          </motion.h2>
+
+          <motion.div
+            {...lineMotion(0.28)}
+            style={{backgroundColor: theme.ruleColor}}
+            className="mt-7 h-px w-32 dark:!bg-[#F4F1EA]/25"
+            aria-hidden="true"
+          />
+
+          {(customizations.visionText || customizations.missionText) && (
+            <motion.div
+              {...textMotion(0.36, 20)}
+              className="mt-9 grid grid-cols-1 sm:grid-cols-2 gap-6 w-full max-w-4xl text-center"
+            >
+              <div className="rounded-2xl p-6 bg-white/25 dark:bg-black/20 border border-white/40 dark:border-white/15">
+                <h3
+                  style={{color: theme.accentColor}}
+                  className="font-display text-2xl font-bold mb-2 dark:!text-[#DFBE78]"
+                >
+                  الرؤية
+                </h3>
+                <p
+                  style={{color: theme.bodyColor}}
+                  className="font-editorial text-lg leading-relaxed dark:!text-[#F4F1EA]"
+                >
+                  {customizations.visionText || '—'}
+                </p>
+              </div>
+              <div className="rounded-2xl p-6 bg-white/25 dark:bg-black/20 border border-white/40 dark:border-white/15">
+                <h3
+                  style={{color: theme.accentColor}}
+                  className="font-display text-2xl font-bold mb-2 dark:!text-[#DFBE78]"
+                >
+                  الرسالة
+                </h3>
+                <p
+                  style={{color: theme.bodyColor}}
+                  className="font-editorial text-lg leading-relaxed dark:!text-[#F4F1EA]"
+                >
+                  {customizations.missionText || '—'}
+                </p>
+              </div>
+            </motion.div>
+          )}
+        </SlideStageShell>
+      );
+
+    /* =====================================================================
+       ٤- عرض فيديو إحصائية البرنامج
+       ===================================================================== */
+    case 4:
+      return (
+        <SlideStageShell panelClassName="w-[86%] h-[84%] px-8 md:px-12 py-6 items-center">
+          <motion.h2
+            {...textMotion(0.14, 22)}
+            style={{color: theme.headingColor}}
+            className="font-display text-2xl sm:text-3xl lg:text-4xl font-bold mb-4 text-center text-balance dark:!text-[#F4F1EA]"
+          >
+            عرض فيديو إحصائية البرنامج
+          </motion.h2>
+
+          <motion.div {...textMotion(0.24, 18)} className="w-full max-w-[74%]">
+            <VideoStage />
+          </motion.div>
+        </SlideStageShell>
+      );
+
+    /* =====================================================================
+       ٥- رحيق المتون
+       ===================================================================== */
+    case 5:
+      return (
+        <SlideStageShell panelClassName="w-[78%] h-[70%] px-10 md:px-16 py-12 text-center items-center">
+          <motion.div
+            {...lineMotion(0.16)}
+            style={{backgroundColor: theme.ruleColor}}
+            className="w-12 h-px mb-8 dark:!bg-[#DFBE78]/50"
+            aria-hidden="true"
+          />
+
+          <motion.h2
+            {...textMotion(0.22, 30)}
+            style={{color: theme.headingColor}}
+            className="font-display text-5xl sm:text-6xl lg:text-[4.6rem] font-bold text-balance dark:!text-[#F4F1EA]"
+          >
+            رحيق المتون
+          </motion.h2>
+
+          <motion.div
+            {...lineMotion(0.34)}
+            style={{backgroundColor: theme.ruleColor}}
+            className="mt-8 h-px w-32 dark:!bg-[#F4F1EA]/25"
+            aria-hidden="true"
+          />
+        </SlideStageShell>
+      );
+
+    /* =====================================================================
+       ٦- رسالة غرس
+       " صدى التجارب"
+       ===================================================================== */
+    case 6:
+      return (
+        <SlideStageShell panelClassName="w-[80%] h-[72%] px-10 md:px-16 py-12 text-center items-center">
+          <motion.h2
+            {...textMotion(0.16, 28)}
+            style={{color: theme.headingColor}}
+            className="font-display text-5xl sm:text-6xl lg:text-[4rem] font-bold text-balance dark:!text-[#F4F1EA]"
+          >
+            رسالة غرس
+          </motion.h2>
+
+          <motion.div
+            {...lineMotion(0.28)}
+            style={{backgroundColor: theme.ruleColor}}
+            className="my-7 h-px w-28 dark:!bg-[#F4F1EA]/25"
+            aria-hidden="true"
+          />
+
+          <motion.blockquote
+            {...textMotion(0.36, 22)}
+            style={{color: theme.accentColor}}
+            className="font-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-medium dark:!text-[#DFBE78]"
+          >
+            " صدى التجارب"
+          </motion.blockquote>
+        </SlideStageShell>
+      );
+
+    /* =====================================================================
+       ٧- حصاد الغراس
+       تكريم المعلمات …
+       ===================================================================== */
+    case 7:
+      return (
+        <SlideStageShell panelClassName="w-[82%] h-[74%] px-10 md:px-16 py-12 text-center items-center">
+          <motion.h2
+            {...textMotion(0.16, 28)}
+            style={{color: theme.headingColor}}
+            className="font-display text-5xl sm:text-6xl lg:text-[4.25rem] font-bold text-balance dark:!text-[#F4F1EA]"
+          >
+            حصاد الغراس
+          </motion.h2>
+
+          <motion.div
+            {...lineMotion(0.28)}
+            style={{backgroundColor: theme.ruleColor}}
+            className="my-7 h-px w-28 dark:!bg-[#F4F1EA]/25"
+            aria-hidden="true"
+          />
+
+          <motion.p
+            {...textMotion(0.36, 22)}
+            style={{color: theme.accentColor}}
+            className="font-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-medium dark:!text-[#DFBE78]"
+          >
+            تكريم المعلمات …
+          </motion.p>
+
+          {customizations.teacherNames.length > 0 && (
+            <motion.div
+              {...textMotion(0.44, 18)}
+              className="mt-8 w-full max-w-3xl grid grid-cols-2 sm:grid-cols-3 gap-3"
+            >
+              {customizations.teacherNames.map((name, idx) => (
+                <button
+                  key={`${name}-${idx}`}
+                  type="button"
+                  onClick={() =>
+                    setActiveTeacherIdx(activeTeacherIdx === idx ? null : idx)
+                  }
+                  style={
+                    activeTeacherIdx === idx
+                      ? {backgroundColor: theme.headingColor, color: '#FFFFFF'}
+                      : {color: theme.bodyColor}
+                  }
+                  className={`px-4 py-2.5 rounded-xl font-editorial text-lg transition-all cursor-pointer ${
+                    activeTeacherIdx === idx
+                      ? 'font-bold shadow-sm'
+                      : 'bg-white/30 dark:bg-black/25 dark:!text-[#F4F1EA] border border-white/40 dark:border-white/15'
+                  }`}
+                >
+                  {name}
+                </button>
+              ))}
+            </motion.div>
+          )}
+        </SlideStageShell>
+      );
+
+    /* =====================================================================
+       ٨- تكريم شركة علي المنيف وإخوانه
+       ===================================================================== */
+    case 8:
+      return (
+        <SlideStageShell panelClassName="w-[82%] h-[72%] px-10 md:px-16 py-12 text-center items-center">
+          <motion.div
+            {...textMotion(0.12, 16)}
+            style={{borderColor: theme.accentColor}}
+            className="w-2.5 h-2.5 rotate-45 border opacity-65 mb-8 dark:!border-[#DFBE78]/70"
+            aria-hidden="true"
+          />
+
+          <motion.h2
+            {...textMotion(0.2, 28)}
+            style={{color: theme.headingColor}}
+            className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.4] max-w-3xl text-balance dark:!text-[#F4F1EA]"
+          >
+            تكريم شركة علي المنيف وإخوانه
+          </motion.h2>
+
+          <motion.div
+            {...lineMotion(0.34)}
+            style={{backgroundColor: theme.ruleColor}}
+            className="mt-8 h-px w-32 dark:!bg-[#F4F1EA]/25"
+            aria-hidden="true"
+          />
+        </SlideStageShell>
+      );
+
+    /* =====================================================================
+       ٩- فقرات التكريم
+       ===================================================================== */
+    case 9:
+      return (
+        <SlideStageShell panelClassName="w-[80%] h-[72%] px-10 md:px-16 py-12 text-center items-center">
+          <motion.h2
+            {...textMotion(0.16, 28)}
+            style={{color: theme.headingColor}}
+            className="font-display text-5xl sm:text-6xl lg:text-[4.25rem] font-bold text-balance dark:!text-[#F4F1EA]"
+          >
+            فقرات التكريم
+          </motion.h2>
+
+          <motion.div
+            {...lineMotion(0.28)}
+            style={{backgroundColor: theme.ruleColor}}
+            className="mt-7 h-px w-32 dark:!bg-[#F4F1EA]/25"
+            aria-hidden="true"
+          />
+
+          {customizations.ceremonySegments.length > 0 && (
+            <motion.div
+              {...textMotion(0.36, 18)}
+              className="mt-8 w-full max-w-2xl space-y-2.5 text-center"
+            >
+              {customizations.ceremonySegments.map((seg, idx) => (
+                <button
+                  key={`${seg}-${idx}`}
+                  type="button"
+                  onClick={() =>
+                    setActiveSegmentIdx(activeSegmentIdx === idx ? null : idx)
+                  }
+                  style={
+                    activeSegmentIdx === idx
+                      ? {backgroundColor: theme.headingColor, color: '#FFFFFF'}
+                      : {color: theme.bodyColor}
+                  }
+                  className={`w-full px-6 py-3 rounded-xl font-editorial text-lg transition-all cursor-pointer ${
+                    activeSegmentIdx === idx
+                      ? ''
+                      : 'bg-white/30 dark:bg-black/25 dark:!text-[#F4F1EA] border border-white/40 dark:border-white/15'
+                  }`}
+                >
+                  <span>{seg}</span>
+                </button>
+              ))}
+            </motion.div>
+          )}
+        </SlideStageShell>
+      );
+
+    /* =====================================================================
+       ١٠- شكر خاص لجمعية عنان (نصوص في الوسط + موشن للنصوص + الشعار بدون خلفية)
+       ===================================================================== */
+    case 10:
+    default:
+      return (
+        <SlideStageShell panelClassName="w-[84%] h-[82%] px-10 md:px-16 pt-8 pb-10 text-center items-center justify-between">
+          <div className="flex flex-col items-center">
+            <motion.h2
+              {...textMotion(0.14, 22)}
+              style={{color: theme.headingColor}}
+              className="font-display text-3xl sm:text-4xl lg:text-[2.65rem] font-bold dark:!text-[#F4F1EA]"
+            >
+              شكر خاص
+            </motion.h2>
+
+            {/* Refined compact Anan Logo directly underneath "شكر خاص" */}
+            <motion.img
+              src="/assets/aistudio/Turquoise_Arabic_Logo_with_Golden_Emblem_8e3fd848.png"
+              alt="شعار جمعية عنان للتنمية الذاتية"
+              referrerPolicy="no-referrer"
+              initial={isPrintMode ? false : {opacity: 0, y: 14, scale: 0.95}}
+              animate={{opacity: 1, y: 0, scale: 1}}
+              transition={{duration: 0.6, delay: 0.24, ease: EASE_OUT_EXPO}}
+              className="mt-3 h-9 sm:h-10 md:h-11 w-auto object-contain"
+            />
+
+            <motion.div
+              {...lineMotion(0.32)}
+              style={{backgroundColor: theme.ruleColor}}
+              className="mt-5 h-px w-28 dark:!bg-[#F4F1EA]/25"
+              aria-hidden="true"
+            />
+          </div>
+
+          <div className="my-auto space-y-5 max-w-3xl mx-auto text-center">
+            <motion.p
+              {...textMotion(0.38, 20)}
+              style={{color: theme.bodyColor}}
+              className="font-editorial text-base sm:text-lg lg:text-[1.28rem] leading-[1.9] dark:!text-[#F4F1EA]"
+            >
+              لقد فتحت لنا الجمعية أبوابها وقلوبها، وسخرت إمكانياتها ، وقدمت كل سبل الدعم والتسهيلات، لإنجاح هذا البرنامج - بفضل الله- واستضافة حلقاته ، وبرنامجه الختامي ..
+            </motion.p>
+
+            <motion.p
+              {...textMotion(0.5, 20)}
+              style={{color: theme.bodyColor}}
+              className="font-editorial text-base sm:text-lg lg:text-[1.28rem] leading-[1.9] dark:!text-[#F4F1EA]"
+            >
+              فبإسم جمعية الدعوة وإدارة البرنامج ومعلماته وطالباته نتقدّم بوافر الشكر وعظيم الإمتنان لإدارة الجمعية ومنسوبيها ، سائلين الله أن يبارك في جهودهم ، وأن يجعل هذا الصرح المبارك منارة دائمة للعلم والخير والعطاء في محافظتنا ..
+            </motion.p>
+          </div>
+        </SlideStageShell>
+      );
+  }
+};

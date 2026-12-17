@@ -1,0 +1,374 @@
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {AnimatePresence, motion} from 'motion/react';
+import {Maximize2, Minimize2} from 'lucide-react';
+import {
+  ArrowDirectionMode,
+  PresenterCustomizations,
+  SLIDES,
+} from './types/slides';
+import {
+  loadArrowMode,
+  loadCustomizations,
+  loadThemePreference,
+  saveArrowMode,
+  saveCustomizations,
+  saveThemePreference,
+} from './utils/storage';
+import {SlideRenderer} from './components/SlideRenderer';
+import {OverviewGrid} from './components/OverviewGrid';
+import {PresenterDrawer} from './components/PresenterDrawer';
+
+const slideVariants = {
+  enter: (direction: number) => ({
+    x: direction > 0 ? -160 : 160,
+    rotateY: direction > 0 ? -6 : 6,
+    opacity: 0,
+    scale: 0.96,
+    filter: 'blur(6px)',
+  }),
+  center: {
+    x: 0,
+    rotateY: 0,
+    opacity: 1,
+    scale: 1,
+    filter: 'blur(0px)',
+  },
+  exit: (direction: number) => ({
+    x: direction > 0 ? 160 : -160,
+    rotateY: direction > 0 ? 6 : -6,
+    opacity: 0,
+    scale: 0.96,
+    filter: 'blur(6px)',
+  }),
+};
+
+export default function App() {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
+  const [theme] = useState<'light' | 'dark'>(() => loadThemePreference());
+  const [arrowMode, setArrowMode] = useState<ArrowDirectionMode>(() => loadArrowMode());
+  const [customizations, setCustomizations] = useState<PresenterCustomizations>(() =>
+    loadCustomizations(),
+  );
+  const [showOverview, setShowOverview] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const stageRef = useRef<HTMLElement | null>(null);
+  const touchStartXRef = useRef<number | null>(null);
+  const lastWheelNavRef = useRef<number>(0);
+
+  const focusStage = useCallback(() => {
+    const active = document.activeElement as HTMLElement | null;
+    if (
+      active &&
+      (active.tagName === 'INPUT' ||
+        active.tagName === 'TEXTAREA' ||
+        active.tagName === 'SELECT' ||
+        active.tagName === 'IFRAME' ||
+        active.isContentEditable)
+    ) {
+      return;
+    }
+    try {
+      window.focus();
+    } catch {
+      // Ignore cross-origin focus restrictions
+    }
+    stageRef.current?.focus({preventScroll: true});
+  }, []);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    saveThemePreference(theme);
+  }, [theme]);
+
+  // Keep keyboard focus anchored to the presentation stage across mount, resize, and fullscreen toggles
+  useEffect(() => {
+    focusStage();
+    const rafId = requestAnimationFrame(focusStage);
+
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+      focusStage();
+      window.setTimeout(focusStage, 60);
+    };
+    const onResize = () => {
+      focusStage();
+    };
+    const onWindowFocus = () => {
+      focusStage();
+    };
+    const onVisibility = () => {
+      if (!document.hidden) focusStage();
+    };
+
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('focus', onWindowFocus);
+    return () => {
+      cancelAnimationFrame(rafId);
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('focus', onWindowFocus);
+    };
+  }, [focusStage]);
+
+  const goToSlide = useCallback(
+    (targetIdx: number) => {
+      if (targetIdx < 0 || targetIdx >= SLIDES.length || targetIdx === currentIndex) {
+        return;
+      }
+      setDirection(targetIdx > currentIndex ? 1 : -1);
+      setCurrentIndex(targetIdx);
+    },
+    [currentIndex],
+  );
+
+  const goNext = useCallback(() => {
+    if (currentIndex < SLIDES.length - 1) {
+      setDirection(1);
+      setCurrentIndex((prev) => prev + 1);
+    }
+    focusStage();
+  }, [currentIndex, focusStage]);
+
+  const goPrev = useCallback(() => {
+    if (currentIndex > 0) {
+      setDirection(-1);
+      setCurrentIndex((prev) => prev - 1);
+    }
+    focusStage();
+  }, [currentIndex, focusStage]);
+
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    }
+    window.setTimeout(focusStage, 50);
+  }, [focusStage]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (showOverview) setShowOverview(false);
+        if (showSettings) setShowSettings(false);
+        return;
+      }
+
+      if (showOverview || showSettings) return;
+
+      const isLeft = e.key === 'ArrowLeft' || e.code === 'ArrowLeft';
+      const isRight = e.key === 'ArrowRight' || e.code === 'ArrowRight';
+
+      if (isLeft) {
+        e.preventDefault();
+        if (arrowMode === 'rtl-left-next') {
+          goNext();
+        } else {
+          goPrev();
+        }
+      } else if (isRight) {
+        e.preventDefault();
+        if (arrowMode === 'rtl-left-next') {
+          goPrev();
+        } else {
+          goNext();
+        }
+      } else if (e.key === 'PageDown') {
+        e.preventDefault();
+        goNext();
+      } else if (e.key === 'PageUp') {
+        e.preventDefault();
+        goPrev();
+      } else if (
+        (e.key === ' ' || e.code === 'Space') &&
+        target?.tagName !== 'BUTTON' &&
+        target?.tagName !== 'VIDEO'
+      ) {
+        e.preventDefault();
+        goNext();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        goToSlide(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        goToSlide(SLIDES.length - 1);
+      } else if (e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        setShowOverview(true);
+      } else if (e.key.toLowerCase() === 'f') {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, {capture: true});
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, {capture: true});
+    };
+  }, [arrowMode, goNext, goPrev, goToSlide, showOverview, showSettings, toggleFullscreen]);
+
+  const handleChangeArrowMode = (mode: ArrowDirectionMode) => {
+    setArrowMode(mode);
+    saveArrowMode(mode);
+  };
+
+  const handleSaveCustomizations = (next: PresenterCustomizations) => {
+    setCustomizations(next);
+    saveCustomizations(next);
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLElement>) => {
+    if (showOverview || showSettings) return;
+    if (Math.abs(e.deltaX) > 42 && Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.4) {
+      const now = Date.now();
+      if (now - lastWheelNavRef.current < 480) return;
+      lastWheelNavRef.current = now;
+      if (e.deltaX < 0) {
+        goNext();
+      } else {
+        goPrev();
+      }
+    }
+  };
+
+  const currentSlide = SLIDES[currentIndex];
+
+  return (
+    <>
+      <main
+        ref={stageRef}
+        tabIndex={0}
+        dir="rtl"
+        style={{perspective: 1400}}
+        onPointerEnter={() => {
+          if (!document.hasFocus()) focusStage();
+        }}
+        onPointerMove={() => {
+          if (!document.hasFocus()) focusStage();
+        }}
+        onMouseDown={(e) => {
+          const t = e.target as HTMLElement | null;
+          if (!t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA' && t.tagName !== 'BUTTON')) {
+            focusStage();
+          }
+        }}
+        onWheel={handleWheel}
+        onTouchStart={(e) => {
+          touchStartXRef.current = e.touches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(e) => {
+          if (touchStartXRef.current === null) return;
+          const deltaX = (e.changedTouches[0]?.clientX ?? touchStartXRef.current) - touchStartXRef.current;
+          touchStartXRef.current = null;
+          if (Math.abs(deltaX) > 48) {
+            if (deltaX > 0) {
+              goNext();
+            } else {
+              goPrev();
+            }
+          }
+        }}
+        className="no-print relative h-dvh w-screen overflow-hidden select-none outline-none"
+      >
+        <AnimatePresence mode="wait" custom={direction}>
+          <motion.div
+            key={currentSlide.id}
+            custom={direction}
+            variants={slideVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{
+              x: {type: 'spring', stiffness: 220, damping: 26, mass: 0.9},
+              rotateY: {type: 'spring', stiffness: 200, damping: 24},
+              opacity: {duration: 0.28},
+              scale: {duration: 0.34, ease: [0.16, 1, 0.3, 1]},
+              filter: {duration: 0.25},
+            }}
+            className="w-full h-full"
+          >
+            <SlideRenderer slide={currentSlide} customizations={customizations} />
+          </motion.div>
+        </AnimatePresence>
+
+        {/* Discreet hover-only in-app Fullscreen toggle so keyboard arrows stay anchored */}
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          aria-label={isFullscreen ? 'إنهاء ملء الشاشة' : 'ملء الشاشة'}
+          title={isFullscreen ? 'إنهاء ملء الشاشة (F)' : 'ملء الشاشة (F)'}
+          className="fixed top-4 left-4 z-30 w-9 h-9 rounded-full frosted-glass-panel flex items-center justify-center text-[#3A342B]/80 dark:text-[#F4F1EA]/85 opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer"
+        >
+          {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+        </button>
+
+        {/* Invisible left/right screen edge click zones so navigation always works */}
+        <button
+          type="button"
+          onClick={goPrev}
+          disabled={currentIndex === 0}
+          aria-label="الشريحة السابقة"
+          className="fixed inset-y-0 right-0 w-[8vw] z-20 opacity-0 cursor-pointer disabled:pointer-events-none"
+        />
+        <button
+          type="button"
+          onClick={goNext}
+          disabled={currentIndex === SLIDES.length - 1}
+          aria-label="الشريحة التالية"
+          className="fixed inset-y-0 left-0 w-[8vw] z-20 opacity-0 cursor-pointer disabled:pointer-events-none"
+        />
+
+        {showOverview && (
+          <OverviewGrid
+            currentIndex={currentIndex}
+            onSelectSlide={goToSlide}
+            onClose={() => setShowOverview(false)}
+          />
+        )}
+
+        {showSettings && (
+          <PresenterDrawer
+            arrowMode={arrowMode}
+            onChangeArrowMode={handleChangeArrowMode}
+            customizations={customizations}
+            onSaveCustomizations={handleSaveCustomizations}
+            onClose={() => setShowSettings(false)}
+          />
+        )}
+      </main>
+
+      <div dir="rtl" className="hidden print-only-deck">
+        {SLIDES.map((s) => (
+          <div key={`print-${s.id}`} className="print-slide-page bg-[#ECE5D6]">
+            <SlideRenderer
+              slide={s}
+              customizations={customizations}
+              isPrintMode={true}
+            />
+          </div>
+        ))}
+      </div>
+    </>
+  );
+}

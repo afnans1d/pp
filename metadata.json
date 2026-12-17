@@ -1,0 +1,6 @@
+{
+  "name": "برنامج ميراث | العرض التقديمي",
+  "description": "عرض تقديمي تفاعلي لبرنامج ميراث لحفظ السنة النبوية والمتون العلمية - الفصل الأول لعام ١٤٤٨ هـ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
