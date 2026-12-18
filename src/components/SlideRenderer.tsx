@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {motion} from 'motion/react';
 import {PresenterCustomizations, SlideDefinition} from '../types/slides';
 import {VideoStage} from './VideoStage';
+import {MomentsReel} from './MomentsReel';
 
 const PAINTING_CREAM_SWIRL = '/assets/aistudio/_____________________51ee0395.png';
 const PAINTING_BOTANICAL = '/assets/aistudio/__________________________bbdb3d4c.png';
@@ -81,8 +82,16 @@ const SLIDE_THEMES: Record<number, SlideVisualTheme> = {
     bodyColor: LOGO_INK_BODY,
     ruleColor: LOGO_RULE_ROSE,
   },
-  // Valley lake & sage pines
+  // Warm beige swirl for sequential moments reel
   8: {
+    bg: PAINTING_BEIGE_SWIRL,
+    headingColor: LOGO_INK_PRIMARY,
+    accentColor: LOGO_INK_ROSE,
+    bodyColor: LOGO_INK_BODY,
+    ruleColor: LOGO_RULE_ROSE,
+  },
+  // Valley lake & sage pines
+  9: {
     bg: PAINTING_VALLEY_LAKE,
     headingColor: LOGO_INK_PRIMARY,
     accentColor: LOGO_INK_ROSE,
@@ -90,7 +99,7 @@ const SLIDE_THEMES: Record<number, SlideVisualTheme> = {
     ruleColor: LOGO_RULE_ROSE,
   },
   // Horizon sea-sage mist
-  9: {
+  10: {
     bg: PAINTING_HORIZON_MIST,
     headingColor: LOGO_INK_PRIMARY,
     accentColor: LOGO_INK_ROSE,
@@ -98,7 +107,7 @@ const SLIDE_THEMES: Record<number, SlideVisualTheme> = {
     ruleColor: LOGO_RULE_ROSE,
   },
   // Cream swirl for Anan closing letter
-  10: {
+  11: {
     bg: PAINTING_CREAM_SWIRL,
     headingColor: LOGO_INK_PRIMARY,
     accentColor: LOGO_INK_ROSE,
@@ -527,9 +536,25 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
       );
 
     /* =====================================================================
-       ٨- تكريم شركة علي المنيف وإخوانه
+       ٨- لقطات من أجواء البرنامج (عرض موشن تلقائي للمقاطع والصورة بالتتابع)
        ===================================================================== */
     case 8:
+      return (
+        <SlideStageShell {...shellProps} panelClassName="w-[90%] h-[86%] overflow-hidden items-center justify-center">
+          <MomentsReel
+            title={slide.title}
+            headingColor={theme.headingColor}
+            accentColor={theme.accentColor}
+            ruleColor={theme.ruleColor}
+            isPrintMode={isPrintMode}
+          />
+        </SlideStageShell>
+      );
+
+    /* =====================================================================
+       ٩- تكريم شركة علي المنيف وإخوانه
+       ===================================================================== */
+    case 9:
       return (
         <SlideStageShell {...shellProps} panelClassName="w-[82%] h-[72%] px-10 md:px-16 py-12 text-center items-center">
           <motion.div
@@ -557,9 +582,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
       );
 
     /* =====================================================================
-       ٩- فقرات التكريم
+       ١٠- فقرات التكريم
        ===================================================================== */
-    case 9:
+    case 10:
       return (
         <SlideStageShell {...shellProps} panelClassName="w-[80%] h-[72%] px-10 md:px-16 py-12 text-center items-center">
           <motion.h2
@@ -609,9 +634,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
       );
 
     /* =====================================================================
-       ١٠- شكر خاص لجمعية عنان (نصوص في الوسط + موشن للنصوص + الشعار بدون خلفية)
+       ١١- شكر خاص لجمعية عنان (نصوص في الوسط + موشن للنصوص + الشعار بدون خلفية)
        ===================================================================== */
-    case 10:
+    case 11:
     default:
       return (
         <SlideStageShell {...shellProps} panelClassName="w-[84%] h-[82%] px-10 md:px-16 pt-8 pb-10 text-center items-center justify-between">

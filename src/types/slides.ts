@@ -73,18 +73,24 @@ export const SLIDES: SlideDefinition[] = [
   {
     id: 8,
     arabicNumber: '٨',
-    navLabel: 'شركة علي المنيف',
-    title: 'تكريم شركة علي المنيف وإخوانه',
+    navLabel: 'لقطات من الأجواء',
+    title: 'لقطات من أجواء البرنامج',
   },
   {
     id: 9,
     arabicNumber: '٩',
-    navLabel: 'فقرات التكريم',
-    title: 'فقرات التكريم',
+    navLabel: 'شركة علي المنيف',
+    title: 'تكريم شركة علي المنيف وإخوانه',
   },
   {
     id: 10,
     arabicNumber: '١٠',
+    navLabel: 'فقرات التكريم',
+    title: 'فقرات التكريم',
+  },
+  {
+    id: 11,
+    arabicNumber: '١١',
     navLabel: 'شكر خاص',
     title: 'شكر خاص',
     subtitle: 'لجمعية عنان',
