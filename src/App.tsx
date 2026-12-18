@@ -152,10 +152,23 @@ export default function App() {
   }, [currentIndex, focusStage]);
 
   const toggleFullscreen = useCallback(() => {
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    } else {
-      document.documentElement.requestFullscreen?.().catch(() => {});
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+    const root = document.documentElement as HTMLElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    };
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) {
+      if (doc.exitFullscreen) {
+        doc.exitFullscreen().catch(() => {});
+      } else if (doc.webkitExitFullscreen) {
+        Promise.resolve(doc.webkitExitFullscreen()).catch(() => {});
+      }
+    } else if (root.requestFullscreen) {
+      root.requestFullscreen().catch(() => {});
+    } else if (root.webkitRequestFullscreen) {
+      Promise.resolve(root.webkitRequestFullscreen()).catch(() => {});
     }
     window.setTimeout(focusStage, 50);
   }, [focusStage]);
@@ -225,10 +238,10 @@ export default function App() {
       } else if (e.key === 'End') {
         e.preventDefault();
         goToSlide(SLIDES.length - 1);
-      } else if (e.key.toLowerCase() === 'g') {
+      } else if (e.key.toLowerCase() === 'g' || e.code === 'KeyG') {
         e.preventDefault();
         setShowOverview(true);
-      } else if (e.key.toLowerCase() === 'f') {
+      } else if (e.key.toLowerCase() === 'f' || e.code === 'KeyF') {
         e.preventDefault();
         toggleFullscreen();
       }
@@ -330,13 +343,17 @@ export default function App() {
           </motion.div>
         </AnimatePresence>
 
-        {/* Discreet hover-only in-app Fullscreen toggle so keyboard arrows stay anchored */}
+        {/* Discreet in-app Fullscreen toggle (subtle before fullscreen, hidden once fullscreen) */}
         <button
           type="button"
           onClick={toggleFullscreen}
           aria-label={isFullscreen ? 'إنهاء ملء الشاشة' : 'ملء الشاشة'}
-          title={isFullscreen ? 'إنهاء ملء الشاشة (F)' : 'ملء الشاشة (F)'}
-          className="fixed top-4 left-4 z-30 w-9 h-9 rounded-full frosted-glass-panel flex items-center justify-center text-[#3A342B]/80 dark:text-[#F4F1EA]/85 opacity-0 hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer"
+          title={isFullscreen ? 'إنهاء ملء الشاشة (F)' : 'ملء الشاشة لإخفاء شريط المتصفح (F)'}
+          className={`fixed top-4 left-4 z-30 w-9 h-9 rounded-full frosted-glass-panel flex items-center justify-center text-[#3A2314]/80 dark:text-[#F4F1EA]/85 transition-opacity duration-200 cursor-pointer ${
+            isFullscreen
+              ? 'opacity-0 hover:opacity-100 focus-visible:opacity-100'
+              : 'opacity-45 hover:opacity-100 focus-visible:opacity-100'
+          }`}
         >
           {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
         </button>
