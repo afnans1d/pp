@@ -90,24 +90,8 @@ const SLIDE_THEMES: Record<number, SlideVisualTheme> = {
     bodyColor: LOGO_INK_BODY,
     ruleColor: LOGO_RULE_ROSE,
   },
-  // Valley lake & sage pines
-  9: {
-    bg: PAINTING_VALLEY_LAKE,
-    headingColor: LOGO_INK_PRIMARY,
-    accentColor: LOGO_INK_ROSE,
-    bodyColor: LOGO_INK_BODY,
-    ruleColor: LOGO_RULE_ROSE,
-  },
-  // Horizon sea-sage mist
-  10: {
-    bg: PAINTING_HORIZON_MIST,
-    headingColor: LOGO_INK_PRIMARY,
-    accentColor: LOGO_INK_ROSE,
-    bodyColor: LOGO_INK_BODY,
-    ruleColor: LOGO_RULE_ROSE,
-  },
   // Cream swirl for Anan closing letter
-  11: {
+  9: {
     bg: PAINTING_CREAM_SWIRL,
     headingColor: LOGO_INK_PRIMARY,
     accentColor: LOGO_INK_ROSE,
@@ -115,6 +99,37 @@ const SLIDE_THEMES: Record<number, SlideVisualTheme> = {
     ruleColor: LOGO_RULE_ROSE,
   },
 };
+
+interface HonoringItem {
+  title: string;
+  subtitle?: string;
+}
+
+const HONORING_ITEMS: HonoringItem[] = [
+  {
+    title: 'فريق ميراث',
+    subtitle: 'الادارات والمعلمات',
+  },
+  {
+    title: 'شركة علي محمد المنيف وإخوانه',
+  },
+  {
+    title: 'سفيرات العلم',
+    subtitle: 'تحية تقدير للطالبات من خارج محافظة البدائع',
+  },
+  {
+    title: 'ثابتات الخطى',
+    subtitle: 'المواظبات',
+  },
+  {
+    title: 'سواعد البذل',
+    subtitle: 'فريق التطوع',
+  },
+  {
+    title: 'حَمَلَة المتنين',
+    subtitle: 'متن مختصر الأذكار والآداب ومتن أصول الإسلام',
+  },
+];
 
 interface SlideRendererProps {
   slide: SlideDefinition;
@@ -227,8 +242,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
   customizations,
   isPrintMode = false,
 }) => {
-  const [activeTeacherIdx, setActiveTeacherIdx] = useState<number | null>(null);
-  const [activeSegmentIdx, setActiveSegmentIdx] = useState<number | null>(null);
+  const [activeHonorIdx, setActiveHonorIdx] = useState<number | null>(null);
 
   const theme = SLIDE_THEMES[slide.id] || SLIDE_THEMES[1];
 
@@ -475,63 +489,131 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
       );
 
     /* =====================================================================
-       ٧- حصاد الغراس
-       تكريم المعلمات …
+       ٧- حصاد الغراس — تكريم (التصميم الأول بعمودين مع ألوان الشعار البني واللحمي)
        ===================================================================== */
     case 7:
       return (
-        <SlideStageShell {...shellProps} panelClassName="w-[82%] h-[74%] px-10 md:px-16 py-12 text-center items-center">
-          <motion.h2
-            {...textMotion(0.16, 28)}
-            style={{color: theme.headingColor}}
-            className="font-display text-5xl sm:text-6xl lg:text-[4.25rem] font-bold text-balance dark:!text-[#F4F1EA]"
-          >
-            حصاد الغراس
-          </motion.h2>
+        <SlideStageShell
+          {...shellProps}
+          panelClassName="w-[90%] h-[82%] px-8 sm:px-10 lg:px-12 py-8 md:py-10 items-center justify-center"
+        >
+          <div className="w-full h-full flex flex-col md:flex-row items-center justify-center gap-6 md:gap-8 lg:gap-10">
+            {/* Right column (RTL): Monumental ceremony title */}
+            <div className="flex flex-col items-center md:items-start text-center md:text-right md:w-[24%] shrink-0">
+              <motion.h2
+                {...textMotion(0.1, 24)}
+                style={{color: theme.headingColor}}
+                className="font-display text-3xl sm:text-4xl lg:text-[2.7rem] xl:text-[3.15rem] font-bold leading-[1.25] text-balance dark:!text-[#F4F1EA]"
+              >
+                حصاد الغراس
+              </motion.h2>
 
-          <motion.div
-            {...lineMotion(0.28)}
-            style={{backgroundColor: theme.ruleColor}}
-            className="my-7 h-px w-28 dark:!bg-[#F4F1EA]/25"
-            aria-hidden="true"
-          />
+              <motion.div
+                {...lineMotion(0.22)}
+                style={{backgroundColor: theme.ruleColor, transformOrigin: 'right'}}
+                className="my-4 md:my-5 h-px w-20 dark:!bg-[#DFBE78]/50"
+                aria-hidden="true"
+              />
 
-          <motion.p
-            {...textMotion(0.36, 22)}
-            style={{color: theme.accentColor}}
-            className="font-editorial text-3xl sm:text-4xl lg:text-[2.65rem] font-medium dark:!text-[#DFBE78]"
-          >
-            تكريم المعلمات …
-          </motion.p>
+              <motion.p
+                {...textMotion(0.28, 16)}
+                style={{color: theme.accentColor}}
+                className="font-editorial text-2xl sm:text-3xl lg:text-[1.85rem] font-medium dark:!text-[#DFBE78]"
+              >
+                تكريم
+              </motion.p>
+            </div>
 
-          {customizations.teacherNames.length > 0 && (
+            {/* Delicate vertical editorial hairline divider */}
             <motion.div
-              {...textMotion(0.44, 18)}
-              className="mt-8 w-full max-w-3xl grid grid-cols-2 sm:grid-cols-3 gap-3"
-            >
-              {customizations.teacherNames.map((name, idx) => (
-                <button
-                  key={`${name}-${idx}`}
-                  type="button"
-                  onClick={() =>
-                    setActiveTeacherIdx(activeTeacherIdx === idx ? null : idx)
-                  }
-                  style={
-                    activeTeacherIdx === idx
-                      ? {backgroundColor: theme.headingColor, color: '#FFFFFF'}
-                      : {color: theme.bodyColor}
-                  }
-                  className={`px-4 py-2.5 rounded-xl font-editorial text-lg transition-all cursor-pointer ${
-                    activeTeacherIdx === idx
-                      ? 'font-bold shadow-sm'
-                      : 'bg-white/30 dark:bg-black/25 dark:!text-[#F4F1EA] border border-white/40 dark:border-white/15'
-                  }`}
-                >
-                  {name}
-                </button>
-              ))}
-            </motion.div>
-          )}
+              initial={isPrintMode ? false : {scaleY: 0, opacity: 0}}
+              animate={{scaleY: 1, opacity: 1}}
+              transition={{duration: 0.75, delay: 0.18, ease: EASE_OUT_EXPO}}
+              style={{backgroundColor: theme.ruleColor}}
+              className="hidden md:block w-px h-[68%] shrink-0 dark:!bg-[#F4F1EA]/20"
+              aria-hidden="true"
+            />
+
+            {/* Left column (RTL): Open borderless honoring list with inline dual-tone colors */}
+            <div className="w-full md:flex-1 min-w-0 flex flex-col justify-center">
+              {HONORING_ITEMS.map((item, idx) => {
+                const isSelected = activeHonorIdx === idx;
+                const isDimmed = activeHonorIdx !== null && !isSelected;
+                const isLast = idx === HONORING_ITEMS.length - 1;
+
+                return (
+                  <motion.div
+                    key={item.title}
+                    {...textMotion(0.22 + idx * 0.06, 16)}
+                    onClick={() => setActiveHonorIdx(isSelected ? null : idx)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setActiveHonorIdx(isSelected ? null : idx);
+                      }
+                    }}
+                    className={`group relative cursor-pointer select-none outline-none transition-opacity duration-300 ${
+                      isDimmed ? 'opacity-35' : 'opacity-100'
+                    }`}
+                  >
+                    <div
+                      className={`flex items-center gap-3.5 sm:gap-4 py-3 sm:py-3.5 lg:py-4 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                        isSelected ? '-translate-x-2' : 'group-hover:-translate-x-1.5'
+                      }`}
+                    >
+                      <span
+                        style={{
+                          borderColor: theme.accentColor,
+                          backgroundColor: isSelected ? theme.accentColor : 'transparent',
+                        }}
+                        className="w-2.5 h-2.5 rotate-45 border shrink-0 transition-all duration-300 group-hover:scale-125 dark:!border-[#DFBE78]"
+                        aria-hidden="true"
+                      />
+
+                      <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-right">
+                        <span
+                          style={{color: theme.headingColor}}
+                          className="font-display text-lg sm:text-xl lg:text-[1.28rem] xl:text-[1.4rem] font-bold leading-snug shrink-0 dark:!text-[#F4F1EA]"
+                        >
+                          {item.title}
+                        </span>
+
+                        {item.subtitle && (
+                          <>
+                            <span
+                              style={{color: theme.ruleColor}}
+                              className="font-editorial text-sm sm:text-base lg:text-lg select-none dark:!text-[#DFBE78]/55"
+                              aria-hidden="true"
+                            >
+                              —
+                            </span>
+                            <span
+                              style={{color: theme.accentColor}}
+                              className="font-editorial text-sm sm:text-base lg:text-[1.02rem] xl:text-[1.1rem] font-medium leading-snug dark:!text-[#DFBE78]"
+                            >
+                              {item.subtitle}
+                            </span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+
+                    {!isLast && (
+                      <div
+                        style={{
+                          background: `linear-gradient(270deg, ${theme.ruleColor} 0%, rgba(164, 71, 86, 0.06) 100%)`,
+                        }}
+                        className="h-px w-full dark:!bg-white/10"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
         </SlideStageShell>
       );
 
@@ -552,91 +634,9 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
       );
 
     /* =====================================================================
-       ٩- تكريم شركة علي المنيف وإخوانه
+       ٩- شكر خاص لجمعية عنان (نصوص في الوسط + موشن للنصوص + الشعار بدون خلفية)
        ===================================================================== */
     case 9:
-      return (
-        <SlideStageShell {...shellProps} panelClassName="w-[82%] h-[72%] px-10 md:px-16 py-12 text-center items-center">
-          <motion.div
-            {...textMotion(0.12, 16)}
-            style={{borderColor: theme.accentColor}}
-            className="w-2.5 h-2.5 rotate-45 border opacity-65 mb-8 dark:!border-[#DFBE78]/70"
-            aria-hidden="true"
-          />
-
-          <motion.h2
-            {...textMotion(0.2, 28)}
-            style={{color: theme.headingColor}}
-            className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-bold leading-[1.4] max-w-3xl text-balance dark:!text-[#F4F1EA]"
-          >
-            تكريم شركة علي المنيف وإخوانه
-          </motion.h2>
-
-          <motion.div
-            {...lineMotion(0.34)}
-            style={{backgroundColor: theme.ruleColor}}
-            className="mt-8 h-px w-32 dark:!bg-[#F4F1EA]/25"
-            aria-hidden="true"
-          />
-        </SlideStageShell>
-      );
-
-    /* =====================================================================
-       ١٠- فقرات التكريم
-       ===================================================================== */
-    case 10:
-      return (
-        <SlideStageShell {...shellProps} panelClassName="w-[80%] h-[72%] px-10 md:px-16 py-12 text-center items-center">
-          <motion.h2
-            {...textMotion(0.16, 28)}
-            style={{color: theme.headingColor}}
-            className="font-display text-5xl sm:text-6xl lg:text-[4.25rem] font-bold text-balance dark:!text-[#F4F1EA]"
-          >
-            فقرات التكريم
-          </motion.h2>
-
-          <motion.div
-            {...lineMotion(0.28)}
-            style={{backgroundColor: theme.ruleColor}}
-            className="mt-7 h-px w-32 dark:!bg-[#F4F1EA]/25"
-            aria-hidden="true"
-          />
-
-          {customizations.ceremonySegments.length > 0 && (
-            <motion.div
-              {...textMotion(0.36, 18)}
-              className="mt-8 w-full max-w-2xl space-y-2.5 text-center"
-            >
-              {customizations.ceremonySegments.map((seg, idx) => (
-                <button
-                  key={`${seg}-${idx}`}
-                  type="button"
-                  onClick={() =>
-                    setActiveSegmentIdx(activeSegmentIdx === idx ? null : idx)
-                  }
-                  style={
-                    activeSegmentIdx === idx
-                      ? {backgroundColor: theme.headingColor, color: '#FFFFFF'}
-                      : {color: theme.bodyColor}
-                  }
-                  className={`w-full px-6 py-3 rounded-xl font-editorial text-lg transition-all cursor-pointer ${
-                    activeSegmentIdx === idx
-                      ? ''
-                      : 'bg-white/30 dark:bg-black/25 dark:!text-[#F4F1EA] border border-white/40 dark:border-white/15'
-                  }`}
-                >
-                  <span>{seg}</span>
-                </button>
-              ))}
-            </motion.div>
-          )}
-        </SlideStageShell>
-      );
-
-    /* =====================================================================
-       ١١- شكر خاص لجمعية عنان (نصوص في الوسط + موشن للنصوص + الشعار بدون خلفية)
-       ===================================================================== */
-    case 11:
     default:
       return (
         <SlideStageShell {...shellProps} panelClassName="w-[84%] h-[82%] px-10 md:px-16 pt-8 pb-10 text-center items-center justify-between">

@@ -68,7 +68,7 @@ export const SLIDES: SlideDefinition[] = [
     arabicNumber: '٧',
     navLabel: 'حصاد الغراس',
     title: 'حصاد الغراس',
-    subtitle: 'تكريم المعلمات …',
+    subtitle: 'تكريم',
   },
   {
     id: 8,
@@ -79,18 +79,6 @@ export const SLIDES: SlideDefinition[] = [
   {
     id: 9,
     arabicNumber: '٩',
-    navLabel: 'شركة علي المنيف',
-    title: 'تكريم شركة علي المنيف وإخوانه',
-  },
-  {
-    id: 10,
-    arabicNumber: '١٠',
-    navLabel: 'فقرات التكريم',
-    title: 'فقرات التكريم',
-  },
-  {
-    id: 11,
-    arabicNumber: '١١',
     navLabel: 'شكر خاص',
     title: 'شكر خاص',
     subtitle: 'لجمعية عنان',

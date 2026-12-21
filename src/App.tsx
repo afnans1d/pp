@@ -17,6 +17,11 @@ import {
 import {SlideRenderer} from './components/SlideRenderer';
 import {OverviewGrid} from './components/OverviewGrid';
 import {PresenterDrawer} from './components/PresenterDrawer';
+import {ExportModal} from './components/ExportModal';
+
+const LONG_PRESS_DURATION_MS = 750;
+const LONG_PRESS_SHOW_DELAY_MS = 160;
+const LONG_PRESS_MOVE_LIMIT_PX = 12;
 
 const slideVariants = {
   enter: (direction: number) => ({
@@ -43,10 +48,16 @@ export default function App() {
   );
   const [showOverview, setShowOverview] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showExport, setShowExport] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [holdIndicator, setHoldIndicator] = useState<{x: number; y: number; progress: number} | null>(null);
   const stageRef = useRef<HTMLElement | null>(null);
   const touchStartXRef = useRef<number | null>(null);
   const lastWheelNavRef = useRef<number>(0);
+  const holdRafRef = useRef<number | null>(null);
+  const holdStartRef = useRef<number>(0);
+  const holdOriginRef = useRef<{x: number; y: number} | null>(null);
+  const holdTriggeredRef = useRef<boolean>(false);
 
   const focusStage = useCallback(() => {
     const active = document.activeElement as HTMLElement | null;
@@ -197,10 +208,11 @@ export default function App() {
       if (e.key === 'Escape') {
         if (showOverview) setShowOverview(false);
         if (showSettings) setShowSettings(false);
+        if (showExport) setShowExport(false);
         return;
       }
 
-      if (showOverview || showSettings) return;
+      if (showOverview || showSettings || showExport) return;
 
       const isLeft = e.key === 'ArrowLeft' || e.code === 'ArrowLeft';
       const isRight = e.key === 'ArrowRight' || e.code === 'ArrowRight';
@@ -251,7 +263,83 @@ export default function App() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown, {capture: true});
     };
-  }, [arrowMode, goNext, goPrev, goToSlide, showOverview, showSettings, toggleFullscreen]);
+  }, [arrowMode, goNext, goPrev, goToSlide, showOverview, showSettings, showExport, toggleFullscreen]);
+
+  const cancelLongPress = useCallback(() => {
+    if (holdRafRef.current !== null) {
+      cancelAnimationFrame(holdRafRef.current);
+      holdRafRef.current = null;
+    }
+    holdOriginRef.current = null;
+    setHoldIndicator(null);
+  }, []);
+
+  useEffect(() => {
+    return () => cancelLongPress();
+  }, [cancelLongPress]);
+
+  const handleStagePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (e.button !== 0 || showOverview || showSettings || showExport) return;
+      if (document.documentElement.classList.contains('video-fallback-expanded')) return;
+      const fsEl =
+        document.fullscreenElement ||
+        (document as Document & {webkitFullscreenElement?: Element | null}).webkitFullscreenElement;
+      if (fsEl && fsEl !== document.documentElement) return;
+
+      const t = e.target as HTMLElement | null;
+      if (
+        t &&
+        (t.closest('.video-stage-root') ||
+          t.tagName === 'INPUT' ||
+          t.tagName === 'TEXTAREA' ||
+          t.tagName === 'SELECT' ||
+          t.tagName === 'IFRAME' ||
+          t.tagName === 'VIDEO' ||
+          Boolean(t.closest('button:not([data-edge-nav])')))
+      ) {
+        return;
+      }
+
+      holdTriggeredRef.current = false;
+      const origin = {x: e.clientX, y: e.clientY};
+      holdOriginRef.current = origin;
+      holdStartRef.current = performance.now();
+
+      const step = (now: number) => {
+        const elapsed = now - holdStartRef.current;
+        if (elapsed >= LONG_PRESS_DURATION_MS) {
+          holdRafRef.current = null;
+          holdOriginRef.current = null;
+          holdTriggeredRef.current = true;
+          setHoldIndicator(null);
+          setShowExport(true);
+          return;
+        }
+        if (elapsed >= LONG_PRESS_SHOW_DELAY_MS) {
+          const pct = (elapsed - LONG_PRESS_SHOW_DELAY_MS) / (LONG_PRESS_DURATION_MS - LONG_PRESS_SHOW_DELAY_MS);
+          setHoldIndicator({x: origin.x, y: origin.y, progress: Math.min(1, Math.max(0, pct))});
+        }
+        holdRafRef.current = requestAnimationFrame(step);
+      };
+
+      holdRafRef.current = requestAnimationFrame(step);
+    },
+    [showExport, showOverview, showSettings],
+  );
+
+  const handleStagePointerMove = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      if (!document.hasFocus()) focusStage();
+      if (!holdOriginRef.current) return;
+      const dx = e.clientX - holdOriginRef.current.x;
+      const dy = e.clientY - holdOriginRef.current.y;
+      if (Math.hypot(dx, dy) > LONG_PRESS_MOVE_LIMIT_PX) {
+        cancelLongPress();
+      }
+    },
+    [cancelLongPress, focusStage],
+  );
 
   const handleChangeArrowMode = (mode: ArrowDirectionMode) => {
     setArrowMode(mode);
@@ -264,7 +352,7 @@ export default function App() {
   };
 
   const handleWheel = (e: React.WheelEvent<HTMLElement>) => {
-    if (showOverview || showSettings) return;
+    if (showOverview || showSettings || showExport) return;
     if (document.documentElement.classList.contains('video-fallback-expanded')) return;
     const fsEl = document.fullscreenElement || (document as Document & {webkitFullscreenElement?: Element | null}).webkitFullscreenElement;
     if (fsEl && fsEl !== document.documentElement) return;
@@ -291,8 +379,22 @@ export default function App() {
         onPointerEnter={() => {
           if (!document.hasFocus()) focusStage();
         }}
-        onPointerMove={() => {
-          if (!document.hasFocus()) focusStage();
+        onPointerDown={handleStagePointerDown}
+        onPointerMove={handleStagePointerMove}
+        onPointerUp={cancelLongPress}
+        onPointerCancel={cancelLongPress}
+        onPointerLeave={cancelLongPress}
+        onClickCapture={(e) => {
+          if (holdTriggeredRef.current) {
+            e.preventDefault();
+            e.stopPropagation();
+            holdTriggeredRef.current = false;
+          }
+        }}
+        onContextMenu={(e) => {
+          if (holdOriginRef.current || holdTriggeredRef.current) {
+            e.preventDefault();
+          }
         }}
         onMouseDown={(e) => {
           const t = e.target as HTMLElement | null;
@@ -361,6 +463,7 @@ export default function App() {
         {/* Invisible left/right screen edge click zones so navigation always works */}
         <button
           type="button"
+          data-edge-nav="prev"
           onClick={goPrev}
           disabled={currentIndex === 0}
           aria-label="الشريحة السابقة"
@@ -368,11 +471,44 @@ export default function App() {
         />
         <button
           type="button"
+          data-edge-nav="next"
           onClick={goNext}
           disabled={currentIndex === SLIDES.length - 1}
           aria-label="الشريحة التالية"
           className="fixed inset-y-0 left-0 w-[8vw] z-20 opacity-0 cursor-pointer disabled:pointer-events-none"
         />
+
+        {/* Discreet circular progress indicator shown ONLY during active long-press */}
+        {holdIndicator && (
+          <div
+            aria-hidden="true"
+            className="fixed z-40 pointer-events-none -translate-x-1/2 -translate-y-1/2"
+            style={{left: holdIndicator.x, top: holdIndicator.y}}
+          >
+            <svg width="52" height="52" viewBox="0 0 52 52" className="drop-shadow-md">
+              <circle
+                cx="26"
+                cy="26"
+                r="20"
+                fill="rgba(252, 250, 246, 0.52)"
+                stroke="rgba(58, 35, 20, 0.18)"
+                strokeWidth="3"
+              />
+              <circle
+                cx="26"
+                cy="26"
+                r="20"
+                fill="none"
+                stroke="#A44756"
+                strokeWidth="3"
+                strokeLinecap="round"
+                strokeDasharray={2 * Math.PI * 20}
+                strokeDashoffset={2 * Math.PI * 20 * (1 - holdIndicator.progress)}
+                transform="rotate(-90 26 26)"
+              />
+            </svg>
+          </div>
+        )}
 
         {showOverview && (
           <OverviewGrid
@@ -391,6 +527,15 @@ export default function App() {
             onClose={() => setShowSettings(false)}
           />
         )}
+
+        <AnimatePresence>
+          {showExport && (
+            <ExportModal
+              customizations={customizations}
+              onClose={() => setShowExport(false)}
+            />
+          )}
+        </AnimatePresence>
       </main>
 
       <div dir="rtl" className="hidden print-only-deck">
