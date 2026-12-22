@@ -10,7 +10,6 @@ import {
   Upload,
   Volume2,
   VolumeX,
-  X,
 } from 'lucide-react';
 import {clearSlideVideo, loadSlideVideo, saveSlideVideo} from '../utils/storage';
 
@@ -451,8 +450,8 @@ export const VideoStage: React.FC = React.memo(() => {
             referrerPolicy="strict-origin-when-cross-origin"
           />
 
-          <div className="absolute top-3 left-3 flex items-center gap-1.5 z-20">
-            {!isExpanded && (
+          {!isExpanded && (
+            <div className="absolute top-3 left-3 flex items-center gap-1.5 z-20">
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -462,29 +461,18 @@ export const VideoStage: React.FC = React.memo(() => {
               >
                 <Upload className="w-4 h-4" />
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={toggleVideoExpand}
-              title={isExpanded ? 'إغلاق ملء الشاشة (ESC)' : 'تشغيل وتكبير العرض بملء الشاشة'}
-              aria-label={isExpanded ? 'إغلاق ملء الشاشة' : 'تشغيل وتكبير العرض بملء الشاشة'}
-              className="h-9 px-3 rounded-xl liquid-glass-dock flex items-center justify-center gap-1.5 text-[#3A2314] dark:text-stone-100 opacity-95 hover:opacity-100 hover:scale-105 transition-all cursor-pointer"
-            >
-              {isExpanded ? (
-                <>
-                  <X className="w-4 h-4" />
-                  <span className="text-xs font-medium">إغلاق</span>
-                </>
-              ) : (
-                <>
-                  <Maximize2 className="w-4 h-4 text-[#A44756] dark:text-[#DFBE78]" />
-                  <span className="text-xs font-medium">تكبير</span>
-                </>
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={toggleVideoExpand}
+                title="تشغيل وتكبير العرض بملء الشاشة"
+                aria-label="تشغيل وتكبير العرض بملء الشاشة"
+                className="h-9 px-3 rounded-xl liquid-glass-dock flex items-center justify-center gap-1.5 text-[#3A2314] dark:text-stone-100 opacity-95 hover:opacity-100 hover:scale-105 transition-all cursor-pointer"
+              >
+                <Maximize2 className="w-4 h-4 text-[#A44756] dark:text-[#DFBE78]" />
+                <span className="text-xs font-medium">تكبير</span>
+              </button>
 
-            {!isExpanded && (
               <button
                 type="button"
                 onClick={handleClearVideo}
@@ -494,8 +482,8 @@ export const VideoStage: React.FC = React.memo(() => {
               >
                 <Trash2 className="w-4 h-4" />
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       ) : videoSrc ? (
         <div
@@ -529,19 +517,6 @@ export const VideoStage: React.FC = React.memo(() => {
               setProgress((curr / dur) * 100);
             }}
           />
-
-          {isExpanded && (
-            <button
-              type="button"
-              onClick={toggleVideoExpand}
-              title="إغلاق ملء الشاشة (ESC)"
-              aria-label="إغلاق ملء الشاشة"
-              className="absolute top-4 left-4 z-20 px-3 h-9 rounded-xl liquid-glass-dock flex items-center justify-center gap-1.5 text-[#3A2314] dark:text-stone-100 opacity-90 hover:opacity-100 transition-opacity cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-              <span className="text-xs font-medium">إغلاق</span>
-            </button>
-          )}
 
           {!isPlaying && !errorMsg && (
             <button

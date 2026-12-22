@@ -1,8 +1,8 @@
 import React, {useEffect, useState} from 'react';
 import {motion} from 'motion/react';
-import {CheckCircle2, Download, Loader2, X} from 'lucide-react';
+import {CheckCircle2, Download, FileText, Layers, Loader2, Sparkles, X} from 'lucide-react';
 import {PresenterCustomizations} from '../types/slides';
-import {exportPresentationToPptx} from '../utils/exportPptx';
+import {exportPresentationToPptx, PptxExportMode} from '../utils/exportPptx';
 
 interface ExportModalProps {
   customizations: PresenterCustomizations;
@@ -10,6 +10,7 @@ interface ExportModalProps {
 }
 
 export const ExportModal: React.FC<ExportModalProps> = ({customizations, onClose}) => {
+  const [mode, setMode] = useState<PptxExportMode>('editable');
   const [includeVideos, setIncludeVideos] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -41,6 +42,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({customizations, onClose
       const result = await exportPresentationToPptx({
         customizations,
         includeVideos,
+        mode,
         onProgress: (pct, label) => {
           setProgress(pct);
           setStatusText(label);
@@ -52,6 +54,14 @@ export const ExportModal: React.FC<ExportModalProps> = ({customizations, onClose
     } finally {
       setIsExporting(false);
     }
+  };
+
+  const handleSavePdf = () => {
+    if (isExporting) return;
+    onClose();
+    window.setTimeout(() => {
+      window.print();
+    }, 220);
   };
 
   return (
@@ -74,7 +84,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({customizations, onClose
         role="dialog"
         aria-modal="true"
         aria-labelledby="export-dialog-title"
-        className="frosted-glass-panel relative w-full max-w-md rounded-[2rem] p-7 sm:p-8 text-center text-[#3A2314]"
+        className="frosted-glass-panel relative w-full max-w-lg rounded-[2rem] p-7 sm:p-8 text-center text-[#3A2314]"
       >
         <button
           type="button"
@@ -86,13 +96,13 @@ export const ExportModal: React.FC<ExportModalProps> = ({customizations, onClose
           <X className="w-4.5 h-4.5" />
         </button>
 
-        <div className="mx-auto mb-4 w-12 h-12 rounded-2xl flex items-center justify-center bg-[#A44756]/12 text-[#A44756]">
+        <div className="mx-auto mb-3.5 w-12 h-12 rounded-2xl flex items-center justify-center bg-[#A44756]/12 text-[#A44756]">
           {doneFile ? (
             <CheckCircle2 className="w-6 h-6" />
           ) : isExporting ? (
             <Loader2 className="w-6 h-6 animate-spin" />
           ) : (
-            <Download className="w-6 h-6" />
+            <Layers className="w-6 h-6" />
           )}
         </div>
 
@@ -103,30 +113,82 @@ export const ExportModal: React.FC<ExportModalProps> = ({customizations, onClose
           حفظ العرض التقديمي
         </h3>
 
-        <p className="mt-2.5 font-editorial text-sm sm:text-[0.95rem] leading-relaxed text-[#4A3122]/90">
-          يُحفظ العرض كملف <span dir="ltr" className="font-ui font-medium text-[#3A2314]">PPTX</span> يعمل على PowerPoint و Keynote بنفس التصميم والخطوط والألوان والانتقالات.
+        <p className="mt-2 font-editorial text-sm sm:text-[0.95rem] leading-relaxed text-[#4A3122]/90">
+          ملف <span dir="ltr" className="font-ui font-medium text-[#3A2314]">PPTX</span> يعمل على PowerPoint و Keynote و Google Slides بأعلى جودة.
         </p>
 
-        <div
-          className="my-5 h-px w-20 mx-auto"
-          style={{backgroundColor: 'rgba(164, 71, 86, 0.32)'}}
-          aria-hidden="true"
-        />
-
         {!isExporting && !doneFile && (
-          <label className="mb-6 flex items-center justify-center gap-2.5 cursor-pointer select-none text-sm font-ui text-[#3A2314]">
-            <input
-              type="checkbox"
-              checked={includeVideos}
-              onChange={(e) => setIncludeVideos(e.target.checked)}
-              className="w-4 h-4 accent-[#A44756] rounded cursor-pointer"
-            />
-            <span>تضمين مقاطع الفيديو داخل الملف</span>
-          </label>
+          <div className="mt-5 space-y-2.5 text-right">
+            <button
+              type="button"
+              onClick={() => setMode('editable')}
+              className={`w-full rounded-2xl p-3.5 border transition-all text-right flex items-start gap-3 cursor-pointer ${
+                mode === 'editable'
+                  ? 'bg-white/75 border-[#A44756]/60 shadow-sm'
+                  : 'bg-white/35 border-[#3A2314]/10 hover:bg-white/55'
+              }`}
+            >
+              <span
+                className={`mt-0.5 w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                  mode === 'editable'
+                    ? 'bg-[#3A2314] text-[#FAF7F2]'
+                    : 'bg-[#3A2314]/10 text-[#3A2314]'
+                }`}
+              >
+                <Layers className="w-4 h-4" />
+              </span>
+              <span className="flex flex-col">
+                <span className="font-display text-[0.98rem] font-bold text-[#3A2314]">
+                  قابل للتعديل والتفكيك بالكامل
+                </span>
+                <span className="font-ui text-xs text-[#4A3122]/85 mt-0.5 leading-relaxed">
+                  كل نص وشعار وزجاج ومعين وخط ومقطع عنصر مستقل يمكنك تحريكه وتعديله بحرية.
+                </span>
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMode('visual')}
+              className={`w-full rounded-2xl p-3.5 border transition-all text-right flex items-start gap-3 cursor-pointer ${
+                mode === 'visual'
+                  ? 'bg-white/75 border-[#A44756]/60 shadow-sm'
+                  : 'bg-white/35 border-[#3A2314]/10 hover:bg-white/55'
+              }`}
+            >
+              <span
+                className={`mt-0.5 w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                  mode === 'visual'
+                    ? 'bg-[#A44756] text-white'
+                    : 'bg-[#A44756]/12 text-[#A44756]'
+                }`}
+              >
+                <Sparkles className="w-4 h-4" />
+              </span>
+              <span className="flex flex-col">
+                <span className="font-display text-[0.98rem] font-bold text-[#3A2314]">
+                  تطابق بصري ثابت (دقة عالية)
+                </span>
+                <span className="font-ui text-xs text-[#4A3122]/85 mt-0.5 leading-relaxed">
+                  يحافظ على شكل خط ثمانية بدقة عالية حتى لو فُتح على جهاز لا يثبّت الخط.
+                </span>
+              </span>
+            </button>
+
+            <label className="pt-2 flex items-center justify-center gap-2.5 cursor-pointer select-none text-xs sm:text-sm font-ui text-[#3A2314]">
+              <input
+                type="checkbox"
+                checked={includeVideos}
+                onChange={(e) => setIncludeVideos(e.target.checked)}
+                className="w-4 h-4 accent-[#A44756] rounded cursor-pointer"
+              />
+              <span>تضمين مقاطع الفيديو داخل الملف (تشغيل تلقائي بدون صوت)</span>
+            </label>
+          </div>
         )}
 
         {(isExporting || doneFile) && (
-          <div className="mb-6 text-right">
+          <div className="my-6 text-right">
             <div className="flex items-center justify-between text-xs font-ui text-[#4A3122] mb-2">
               <span>{doneFile ? 'تم حفظ الملف بنجاح' : statusText}</span>
               <span className="tabular-nums">{progress}%</span>
@@ -141,20 +203,22 @@ export const ExportModal: React.FC<ExportModalProps> = ({customizations, onClose
               />
             </div>
             {doneFile && (
-              <p className="mt-2.5 text-xs text-center text-[#A44756] font-ui">
-                يمكنك الآن فتح الملف مباشرة عبر PowerPoint أو Keynote.
+              <p className="mt-2.5 text-xs text-center text-[#A44756] font-ui leading-relaxed">
+                {mode === 'editable'
+                  ? 'افتح الملف في PowerPoint أو Keynote وستجد جميع العناصر منفصلة وقابلة للتحريك والتعديل.'
+                  : 'يمكنك الآن فتح الملف مباشرة عبر PowerPoint أو Keynote بأعلى دقة.'}
               </p>
             )}
           </div>
         )}
 
         {errorMsg && (
-          <p className="mb-4 text-xs font-ui text-[#A44756] bg-[#A44756]/10 rounded-xl py-2 px-3">
+          <p className="my-4 text-xs font-ui text-[#A44756] bg-[#A44756]/10 rounded-xl py-2 px-3">
             {errorMsg}
           </p>
         )}
 
-        <div className="flex items-center justify-center gap-3">
+        <div className="mt-5 flex items-center justify-center gap-2.5">
           {!doneFile ? (
             <button
               type="button"
@@ -170,7 +234,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({customizations, onClose
               ) : (
                 <>
                   <Download className="w-4 h-4" />
-                  <span>حفظ الملف الآن</span>
+                  <span>حفظ بصيغة PPTX</span>
                 </>
               )}
             </button>
@@ -184,11 +248,23 @@ export const ExportModal: React.FC<ExportModalProps> = ({customizations, onClose
             </button>
           )}
 
+          {!isExporting && (
+            <button
+              type="button"
+              onClick={handleSavePdf}
+              title="حفظ العرض كملف PDF"
+              className="py-2.5 px-3.5 rounded-xl liquid-glass-subtle border border-[#A44756]/25 text-[#3A2314] text-xs font-ui font-medium hover:bg-[#A44756]/10 transition-colors flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <FileText className="w-3.5 h-3.5 text-[#A44756]" />
+              <span>PDF</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onClose}
             disabled={isExporting}
-            className="py-2.5 px-5 rounded-xl liquid-glass-subtle border border-[#A44756]/28 text-[#3A2314] text-sm font-ui font-medium hover:bg-[#A44756]/10 transition-colors cursor-pointer disabled:opacity-45"
+            className="py-2.5 px-4 rounded-xl liquid-glass-subtle border border-[#3A2314]/15 text-[#3A2314] text-sm font-ui font-medium hover:bg-black/5 transition-colors cursor-pointer disabled:opacity-45 shrink-0"
           >
             إغلاق
           </button>

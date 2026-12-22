@@ -13,26 +13,30 @@ const REEL_ITEMS: ReelItem[] = [
   {
     id: 'clip-1',
     type: 'video',
-    src: '/assets/aistudio/WhatsApp_Video_1448-07-09_at_19.38.12_4780f9bd.mp4',
-    defaultRatio: '9 / 16',
+    src: '/assets/aistudio/reel_clip_1.mp4',
+    defaultRatio: '576 / 1024',
+    durationMs: 4500,
   },
   {
     id: 'clip-2',
     type: 'video',
-    src: '/assets/aistudio/WhatsApp_Video_1448-07-09_at_19.38.13_bc24d5a8.mp4',
-    defaultRatio: '9 / 16',
+    src: '/assets/aistudio/reel_clip_2.mp4',
+    defaultRatio: '576 / 1024',
+    durationMs: 5867,
   },
   {
     id: 'clip-3',
     type: 'video',
-    src: '/assets/aistudio/WhatsApp_Video_1448-07-09_at_19.38.14_5ef4cdb1.mp4',
-    defaultRatio: '9 / 16',
+    src: '/assets/aistudio/reel_clip_3.mp4',
+    defaultRatio: '576 / 1024',
+    durationMs: 3667,
   },
   {
     id: 'clip-4',
     type: 'video',
-    src: '/assets/aistudio/WhatsApp_Video_1448-07-09_at_19.38.15_a361d36c.mp4',
-    defaultRatio: '9 / 16',
+    src: '/assets/aistudio/reel_clip_4.mp4',
+    defaultRatio: '464 / 832',
+    durationMs: 13647,
   },
   {
     id: 'photo-5',
@@ -86,41 +90,54 @@ export const MomentsReel: React.FC<MomentsReelProps> = ({
     setActiveIndex(idx);
   }, [activeIndex]);
 
-  // Play only the active video (always muted), pause & keep side previews crisp
+  // Play only the active video (always muted), pause side preview cards cleanly
   useEffect(() => {
     if (isPrintMode) return;
     REEL_ITEMS.forEach((item, idx) => {
       if (item.type !== 'video') return;
       const vid = videoRefs.current[item.id];
       if (!vid) return;
+      vid.defaultMuted = true;
       vid.muted = true;
       if (idx === activeIndex) {
-        vid.currentTime = 0;
-        vid.play().catch(() => {});
+        try {
+          vid.currentTime = 0;
+        } catch {
+          // Ignore seek errors before metadata loads
+        }
+        const playPromise = vid.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+          playPromise.catch(() => {});
+        }
       } else {
         vid.pause();
       }
     });
   }, [activeIndex, isPrintMode]);
 
-  // Auto-advance timer for the photo card with gentle Ken Burns motion
+  // Drive smooth ribbon progress & reliable auto-advance for both photo and video fallback
   useEffect(() => {
-    if (isPrintMode || activeItem.type !== 'image') {
-      if (imageTimerRef.current) {
-        cancelAnimationFrame(imageTimerRef.current);
-        imageTimerRef.current = null;
-      }
-      return;
-    }
-
+    if (isPrintMode) return;
     const totalMs = activeItem.durationMs ?? 4800;
+    const fallbackMs = activeItem.type === 'video' ? totalMs + 1800 : totalMs;
     imageStartRef.current = performance.now();
 
     const tick = (now: number) => {
       const elapsed = now - imageStartRef.current;
-      const pct = Math.min(100, (elapsed / totalMs) * 100);
-      setProgress(pct);
-      if (elapsed >= totalMs) {
+      if (activeItem.type === 'image') {
+        const pct = Math.min(100, (elapsed / totalMs) * 100);
+        setProgress(pct);
+      } else {
+        // Keep video progress silky even between timeupdate ticks if playback started
+        const vid = videoRefs.current[activeItem.id];
+        if (vid && vid.duration && Number.isFinite(vid.duration) && !vid.paused) {
+          setProgress(Math.min(100, (vid.currentTime / vid.duration) * 100));
+        } else if (elapsed > 500 && (!vid || vid.paused)) {
+          setProgress(Math.min(100, (elapsed / totalMs) * 100));
+        }
+      }
+
+      if (elapsed >= fallbackMs) {
         goNextClip();
         return;
       }
@@ -220,10 +237,7 @@ export const MomentsReel: React.FC<MomentsReelProps> = ({
       </div>
 
       {/* Left/Center (RTL): Refined 3D Coverflow Gallery — scaled cleanly away from the title */}
-      <div
-        className="relative w-full md:flex-1 h-[50vh] sm:h-[58vh] md:h-full flex items-center justify-center"
-        style={{perspective: '1300px'}}
-      >
+      <div className="relative w-full md:flex-1 h-[50vh] sm:h-[58vh] md:h-full flex items-center justify-center">
         {REEL_ITEMS.map((item, idx) => {
           const offset = getCircularOffset(idx, activeIndex, REEL_ITEMS.length);
           const isCurrent = offset === 0;
@@ -235,22 +249,21 @@ export const MomentsReel: React.FC<MomentsReelProps> = ({
             offset === 0
               ? '0%'
               : offset === 1
-                ? '-52%'
+                ? '-64%'
                 : offset === -1
-                  ? '52%'
+                  ? '64%'
                   : offset === 2
-                    ? '-84%'
-                    : '84%';
+                    ? '-108%'
+                    : '108%';
 
           const scale = offset === 0 ? 1 : absOffset === 1 ? 0.78 : 0.6;
-          const rotateY = offset === 0 ? 0 : offset > 0 ? 16 : -16;
-          const opacity = offset === 0 ? 1 : absOffset === 1 ? 0.74 : 0.36;
+          const opacity = offset === 0 ? 1 : absOffset === 1 ? 0.76 : 0.4;
           const filterStr =
             offset === 0
               ? 'blur(0px) grayscale(0%)'
               : absOffset === 1
-                ? 'blur(1px) grayscale(100%)'
-                : 'blur(2.8px) grayscale(100%)';
+                ? 'blur(0.8px) grayscale(100%)'
+                : 'blur(2px) grayscale(100%)';
           const zIndex = offset === 0 ? 30 : absOffset === 1 ? 20 : 10;
 
           return (
@@ -261,17 +274,16 @@ export const MomentsReel: React.FC<MomentsReelProps> = ({
               animate={{
                 x: translateX,
                 scale,
-                rotateY,
                 opacity,
                 filter: filterStr,
               }}
               transition={{
                 type: 'spring',
-                stiffness: 155,
-                damping: 23,
+                stiffness: 145,
+                damping: 22,
                 mass: 0.95,
-                opacity: {duration: 0.5},
-                filter: {duration: 0.65, ease: EASE_OUT_EXPO},
+                opacity: {duration: 0.45},
+                filter: {duration: 0.6, ease: EASE_OUT_EXPO},
               }}
               style={{
                 aspectRatio: ratio,
@@ -289,6 +301,7 @@ export const MomentsReel: React.FC<MomentsReelProps> = ({
                     videoRefs.current[item.id] = el;
                   }}
                   src={item.src}
+                  autoPlay={isCurrent}
                   muted
                   playsInline
                   preload="auto"
