@@ -135,6 +135,7 @@ interface SlideRendererProps {
   slide: SlideDefinition;
   customizations: PresenterCustomizations;
   isPrintMode?: boolean;
+  onVideoEnded?: () => void;
 }
 
 const EASE_OUT_EXPO: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -241,6 +242,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
   slide,
   customizations,
   isPrintMode = false,
+  onVideoEnded,
 }) => {
   const [activeHonorIdx, setActiveHonorIdx] = useState<number | null>(null);
 
@@ -407,9 +409,20 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
       );
 
     /* =====================================================================
-       ٤- عرض فيديو إحصائية البرنامج
+       ٤- عرض فيديو إحصائية البرنامج (مباشرة بملء الشاشة بدون إطار شريحة)
        ===================================================================== */
     case 4:
+      if (!isPrintMode) {
+        return (
+          <div className="relative w-full h-full overflow-hidden bg-[#F6F1E9]">
+            <VideoStage
+              fullBleed
+              autoPlayOnMount
+              onVideoEnded={onVideoEnded}
+            />
+          </div>
+        );
+      }
       return (
         <SlideStageShell {...shellProps} panelClassName="w-[86%] h-[84%] px-8 md:px-12 py-6 items-center">
           <motion.h2
@@ -421,7 +434,7 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
           </motion.h2>
 
           <motion.div {...textMotion(0.24, 18)} className="video-motion-host w-full max-w-[74%]">
-            <VideoStage />
+            <VideoStage autoPlayOnMount={false} />
           </motion.div>
         </SlideStageShell>
       );

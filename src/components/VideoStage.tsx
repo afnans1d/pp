@@ -38,20 +38,24 @@ function parseYouTubeStartTime(raw: string | null): number | null {
   return total > 0 ? total : null;
 }
 
-function buildYouTubeEmbed(id: string, startSec: number | null): string {
+function buildYouTubeEmbed(id: string, startSec: number | null, autoPlay = false): string {
   const params = new URLSearchParams({
     rel: '0',
     modestbranding: '1',
     playsinline: '1',
     fs: '1',
+    enablejsapi: '1',
   });
+  if (autoPlay) {
+    params.set('autoplay', '1');
+  }
   if (startSec && startSec > 0) {
     params.set('start', String(startSec));
   }
   return `https://www.youtube.com/embed/${id}?${params.toString()}`;
 }
 
-function resolveEmbedUrl(rawUrl: string): string | null {
+function resolveEmbedUrl(rawUrl: string, autoPlay = false): string | null {
   try {
     const parsed = new URL(rawUrl);
     const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
@@ -62,7 +66,7 @@ function resolveEmbedUrl(rawUrl: string): string | null {
     // YouTube: youtu.be/<id>
     if (host === 'youtu.be') {
       const id = parsed.pathname.split('/').filter(Boolean)[0];
-      if (id) return buildYouTubeEmbed(id, startSec);
+      if (id) return buildYouTubeEmbed(id, startSec, autoPlay);
     }
 
     // YouTube: youtube.com/watch?v=<id>, /shorts/<id>, /embed/<id>, /live/<id>
@@ -72,11 +76,11 @@ function resolveEmbedUrl(rawUrl: string): string | null {
       host === 'youtube-nocookie.com'
     ) {
       const v = parsed.searchParams.get('v');
-      if (v) return buildYouTubeEmbed(v, startSec);
+      if (v) return buildYouTubeEmbed(v, startSec, autoPlay);
 
       const parts = parsed.pathname.split('/').filter(Boolean);
       if (parts.length >= 2 && ['embed', 'shorts', 'live', 'v'].includes(parts[0])) {
-        return buildYouTubeEmbed(parts[1], startSec);
+        return buildYouTubeEmbed(parts[1], startSec, autoPlay);
       }
     }
 
@@ -84,7 +88,9 @@ function resolveEmbedUrl(rawUrl: string): string | null {
     if (host === 'vimeo.com') {
       const id = parsed.pathname.split('/').filter(Boolean)[0];
       if (id && /^\d+$/.test(id)) {
-        return `https://player.vimeo.com/video/${id}`;
+        const params = new URLSearchParams({api: '1'});
+        if (autoPlay) params.set('autoplay', '1');
+        return `https://player.vimeo.com/video/${id}?${params.toString()}`;
       }
     }
 
@@ -113,7 +119,17 @@ function resolveEmbedUrl(rawUrl: string): string | null {
 
 const DEFAULT_VIDEO_URL = 'https://vid-5twi.onrender.com/';
 
-export const VideoStage: React.FC = React.memo(() => {
+interface VideoStageProps {
+  autoPlayOnMount?: boolean;
+  onVideoEnded?: () => void;
+  fullBleed?: boolean;
+}
+
+export const VideoStage: React.FC<VideoStageProps> = React.memo(({
+  autoPlayOnMount = false,
+  onVideoEnded,
+  fullBleed = false,
+}) => {
   const [videoSrc, setVideoSrc] = useState<string | null>(DEFAULT_VIDEO_URL);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
@@ -128,16 +144,85 @@ export const VideoStage: React.FC = React.memo(() => {
   const [isFallbackExpanded, setIsFallbackExpanded] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
+  const endedFiredRef = useRef(false);
+  const onVideoEndedRef = useRef(onVideoEnded);
+  onVideoEndedRef.current = onVideoEnded;
 
   const isExpanded = isNativeFullscreen || isFallbackExpanded;
 
+  const triggerEnded = useCallback(() => {
+    if (endedFiredRef.current) return;
+    endedFiredRef.current = true;
+    onVideoEndedRef.current?.();
+  }, []);
+
   const embedUrl = useMemo(() => {
     if (!videoSrc || videoSrc.startsWith('blob:')) return null;
-    return resolveEmbedUrl(videoSrc);
+    return resolveEmbedUrl(videoSrc, autoPlayOnMount);
+  }, [autoPlayOnMount, videoSrc]);
+
+  useEffect(() => {
+    endedFiredRef.current = false;
   }, [videoSrc]);
+
+  // Listen for YouTube / Vimeo completion postMessages to auto-advance to Slide 5
+  useEffect(() => {
+    if (!embedUrl) return;
+    const isYouTube = embedUrl.includes('youtube.com/embed/') || embedUrl.includes('youtube-nocookie.com/embed/');
+    const isVimeo = embedUrl.includes('player.vimeo.com/video/');
+    if (!isYouTube && !isVimeo) return;
+
+    const onMessage = (e: MessageEvent) => {
+      try {
+        const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+        if (!data || typeof data !== 'object') return;
+        if (isYouTube) {
+          if (
+            (data.event === 'onStateChange' && data.info === 0) ||
+            (data.event === 'infoDelivery' && data.info?.playerState === 0)
+          ) {
+            triggerEnded();
+          }
+        } else if (isVimeo && data.event === 'finish') {
+          triggerEnded();
+        }
+      } catch {
+        // Ignore non-JSON postMessage traffic
+      }
+    };
+
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [embedUrl, triggerEnded]);
+
+  // Auto-play local/direct HTML5 video immediately upon entering Slide 4
+  useEffect(() => {
+    if (!autoPlayOnMount || !videoSrc || embedUrl) return;
+    const vid = videoRef.current;
+    if (!vid) return;
+
+    endedFiredRef.current = false;
+    vid.currentTime = 0;
+    const attemptPlay = async () => {
+      try {
+        await vid.play();
+      } catch {
+        // Fallback to muted autoplay if browser blocks unmuted autoplay before gesture
+        try {
+          vid.muted = true;
+          setIsMuted(true);
+          await vid.play();
+        } catch {
+          // Wait for manual user play click
+        }
+      }
+    };
+    void attemptPlay();
+  }, [autoPlayOnMount, embedUrl, videoSrc]);
 
   useEffect(() => {
     let active = true;
@@ -407,9 +492,13 @@ export const VideoStage: React.FC = React.memo(() => {
           ? 'fixed inset-0 w-screen h-dvh z-[9999] max-w-none rounded-none border-0 bg-black flex items-center justify-center'
           : isNativeFullscreen
             ? 'w-screen h-screen max-w-none rounded-none border-0 bg-black flex items-center justify-center'
-            : `liquid-glass glass-refract relative w-full max-w-4xl mx-auto rounded-3xl ${
-                isDragging ? 'ring-2 ring-[#A44756] dark:ring-[#DFBE78] scale-[1.01]' : ''
-              }`
+            : fullBleed
+              ? `relative w-full h-full max-w-none rounded-none border-0 flex items-center justify-center ${
+                  embedUrl ? 'bg-[#F6F1E9]' : 'bg-black'
+                } ${isDragging ? 'ring-2 ring-inset ring-[#A44756]' : ''}`
+              : `liquid-glass glass-refract relative w-full max-w-4xl mx-auto rounded-3xl ${
+                  isDragging ? 'ring-2 ring-[#A44756] dark:ring-[#DFBE78] scale-[1.01]' : ''
+                }`
       }`}
       onDragOver={(e) => {
         e.preventDefault();
@@ -436,22 +525,37 @@ export const VideoStage: React.FC = React.memo(() => {
 
       {videoSrc && embedUrl ? (
         <div
-          className={`relative bg-black group ${
-            isExpanded ? 'w-full h-full' : 'aspect-video w-full'
+          className={`relative bg-[#F6F1E9] group ${
+            isExpanded || fullBleed ? 'w-full h-full' : 'aspect-video w-full'
           }`}
         >
           <iframe
+            ref={iframeRef}
             key="video-embed-iframe"
             src={embedUrl}
             title="عرض فيديو إحصائية البرنامج"
             className="w-full h-full border-0"
-            allow="fullscreen; autoplay; encrypted-media; picture-in-picture; accelerometer; gyroscope; clipboard-write"
+            allow="autoplay; fullscreen; encrypted-media; picture-in-picture; accelerometer; gyroscope; clipboard-write"
             allowFullScreen
             referrerPolicy="strict-origin-when-cross-origin"
+            onLoad={() => {
+              // Subscribe to YouTube / Vimeo player state events once loaded
+              const win = iframeRef.current?.contentWindow;
+              if (!win) return;
+              if (embedUrl.includes('youtube.com/embed/') || embedUrl.includes('youtube-nocookie.com/embed/')) {
+                win.postMessage(JSON.stringify({event: 'listening', id: 1}), '*');
+              } else if (embedUrl.includes('player.vimeo.com/video/')) {
+                win.postMessage(JSON.stringify({method: 'addEventListener', value: 'finish'}), '*');
+              }
+            }}
           />
 
           {!isExpanded && (
-            <div className="absolute top-3 left-3 flex items-center gap-1.5 z-20">
+            <div
+              className={`absolute top-3 left-3 flex items-center gap-1.5 z-30 transition-opacity duration-200 ${
+                fullBleed ? 'opacity-0 hover:opacity-100 focus-within:opacity-100' : ''
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -462,16 +566,18 @@ export const VideoStage: React.FC = React.memo(() => {
                 <Upload className="w-4 h-4" />
               </button>
 
-              <button
-                type="button"
-                onClick={toggleVideoExpand}
-                title="تشغيل وتكبير العرض بملء الشاشة"
-                aria-label="تشغيل وتكبير العرض بملء الشاشة"
-                className="h-9 px-3 rounded-xl liquid-glass-dock flex items-center justify-center gap-1.5 text-[#3A2314] dark:text-stone-100 opacity-95 hover:opacity-100 hover:scale-105 transition-all cursor-pointer"
-              >
-                <Maximize2 className="w-4 h-4 text-[#A44756] dark:text-[#DFBE78]" />
-                <span className="text-xs font-medium">تكبير</span>
-              </button>
+              {!fullBleed && (
+                <button
+                  type="button"
+                  onClick={toggleVideoExpand}
+                  title="تشغيل وتكبير العرض بملء الشاشة"
+                  aria-label="تشغيل وتكبير العرض بملء الشاشة"
+                  className="h-9 px-3 rounded-xl liquid-glass-dock flex items-center justify-center gap-1.5 text-[#3A2314] dark:text-stone-100 opacity-95 hover:opacity-100 hover:scale-105 transition-all cursor-pointer"
+                >
+                  <Maximize2 className="w-4 h-4 text-[#A44756] dark:text-[#DFBE78]" />
+                  <span className="text-xs font-medium">تكبير</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -488,7 +594,7 @@ export const VideoStage: React.FC = React.memo(() => {
       ) : videoSrc ? (
         <div
           className={`relative bg-black flex items-center justify-center group ${
-            isExpanded ? 'w-full h-full' : 'aspect-video w-full'
+            isExpanded || fullBleed ? 'w-full h-full' : 'aspect-video w-full'
           }`}
         >
           <video
@@ -496,11 +602,21 @@ export const VideoStage: React.FC = React.memo(() => {
             ref={videoRef}
             src={videoSrc}
             className="w-full h-full object-contain"
+            autoPlay={autoPlayOnMount}
             playsInline
             onClick={togglePlay}
-            onPlay={() => setIsPlaying(true)}
+            onPlay={() => {
+              endedFiredRef.current = false;
+              setIsPlaying(true);
+            }}
             onPause={() => setIsPlaying(false)}
-            onEnded={() => setIsPlaying(false)}
+            onEnded={() => {
+              setIsPlaying(false);
+              if (isExpanded) {
+                void exitExpanded();
+              }
+              triggerEnded();
+            }}
             onError={() =>
               setErrorMsg('تعذر تحميل مصدر الفيديو، تأكد من الرابط أو جرب اختيار ملف فيديو محلي.')
             }

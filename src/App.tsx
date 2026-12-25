@@ -18,6 +18,7 @@ import {SlideRenderer} from './components/SlideRenderer';
 import {OverviewGrid} from './components/OverviewGrid';
 import {PresenterDrawer} from './components/PresenterDrawer';
 import {ExportModal} from './components/ExportModal';
+import {BackgroundAudio} from './components/BackgroundAudio';
 
 const LONG_PRESS_DURATION_MS = 750;
 const LONG_PRESS_SHOW_DELAY_MS = 160;
@@ -441,7 +442,10 @@ export default function App() {
             }}
             className="slide-motion-wrapper w-full h-full"
           >
-            <SlideRenderer slide={currentSlide} customizations={customizations} />
+            <SlideRenderer
+              slide={currentSlide}
+              customizations={customizations}
+            />
           </motion.div>
         </AnimatePresence>
 
@@ -536,6 +540,7 @@ export default function App() {
             />
           )}
         </AnimatePresence>
+        <BackgroundAudio currentSlideId={currentSlide.id} />
       </main>
 
       <div dir="rtl" className="hidden print-only-deck">
