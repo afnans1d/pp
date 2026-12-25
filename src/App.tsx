@@ -136,6 +136,38 @@ export default function App() {
     };
   }, [focusStage]);
 
+  // Immediately stop Slide 4 video/audio the instant the user navigates to any other slide
+  useEffect(() => {
+    const activeSlideId = SLIDES[currentIndex]?.id;
+    if (activeSlideId === 4) return;
+    document.querySelectorAll<HTMLMediaElement>('.video-stage-root video, .video-stage-root audio').forEach((m) => {
+      try {
+        m.pause();
+        m.muted = true;
+      } catch {
+        // Ignore
+      }
+    });
+    document.querySelectorAll<HTMLIFrameElement>('.video-stage-root iframe').forEach((frame) => {
+      try {
+        const doc = frame.contentDocument;
+        if (doc) {
+          doc.querySelectorAll<HTMLMediaElement>('audio, video').forEach((m) => {
+            m.pause();
+            m.muted = true;
+          });
+        }
+      } catch {
+        // Cross-origin iframe
+      }
+      try {
+        frame.src = 'about:blank';
+      } catch {
+        // Ignore
+      }
+    });
+  }, [currentIndex]);
+
   const goToSlide = useCallback(
     (targetIdx: number) => {
       if (targetIdx < 0 || targetIdx >= SLIDES.length || targetIdx === currentIndex) {

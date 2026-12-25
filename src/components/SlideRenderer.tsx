@@ -433,9 +433,10 @@ export const SlideRenderer: React.FC<SlideRendererProps> = React.memo(({
             عرض فيديو إحصائية البرنامج
           </motion.h2>
 
-          <motion.div {...textMotion(0.24, 18)} className="video-motion-host w-full max-w-[74%]">
-            <VideoStage autoPlayOnMount={false} />
-          </motion.div>
+          <div className="w-full max-w-[74%] aspect-video rounded-3xl bg-[#3A2314]/90 border border-white/30 flex flex-col items-center justify-center text-[#FAF6EF] p-8 text-center">
+            <p className="font-display text-2xl font-bold mb-2">فيديو إحصائية البرنامج</p>
+            <p className="font-ui text-sm opacity-80" dir="ltr">https://vid-5twi.onrender.com/</p>
+          </div>
         </SlideStageShell>
       );
 

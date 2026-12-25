@@ -56,9 +56,15 @@ function buildYouTubeEmbed(id: string, startSec: number | null, autoPlay = false
 }
 
 function resolveEmbedUrl(rawUrl: string, autoPlay = false): string | null {
+  if (rawUrl.startsWith('/stats-video/')) {
+    return rawUrl;
+  }
   try {
     const parsed = new URL(rawUrl);
     const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+    if (host === 'vid-5twi.onrender.com') {
+      return '/stats-video/index.html';
+    }
     const startSec =
       parseYouTubeStartTime(parsed.searchParams.get('t')) ??
       parseYouTubeStartTime(parsed.searchParams.get('start'));
@@ -107,7 +113,7 @@ function resolveEmbedUrl(rawUrl: string, autoPlay = false): string | null {
       return null;
     }
 
-    // Any other http/https video webpage URL (e.g., https://vid-5twi.onrender.com/) -> embed in iframe
+    // Any other http/https video webpage URL -> embed in iframe
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
       return parsed.toString();
     }
@@ -117,7 +123,7 @@ function resolveEmbedUrl(rawUrl: string, autoPlay = false): string | null {
   return null;
 }
 
-const DEFAULT_VIDEO_URL = 'https://vid-5twi.onrender.com/';
+const DEFAULT_VIDEO_URL = '/stats-video/index.html';
 
 interface VideoStageProps {
   autoPlayOnMount?: boolean;
@@ -242,6 +248,35 @@ export const VideoStage: React.FC<VideoStageProps> = React.memo(({
       if (objectUrlRef.current) {
         URL.revokeObjectURL(objectUrlRef.current);
         objectUrlRef.current = null;
+      }
+      // Immediately silence any local <video> or same-origin iframe audio/video on unmount
+      const vid = videoRef.current;
+      if (vid) {
+        try {
+          vid.pause();
+          vid.currentTime = 0;
+        } catch {
+          // Ignore
+        }
+      }
+      const frame = iframeRef.current;
+      if (frame) {
+        try {
+          const doc = frame.contentDocument;
+          if (doc) {
+            doc.querySelectorAll<HTMLMediaElement>('audio, video').forEach((m) => {
+              m.pause();
+              m.muted = true;
+            });
+          }
+        } catch {
+          // Cross-origin iframe
+        }
+        try {
+          frame.src = 'about:blank';
+        } catch {
+          // Ignore
+        }
       }
     };
   }, []);
