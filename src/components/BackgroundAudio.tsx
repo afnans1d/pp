@@ -1,95 +1,16 @@
 import React, {useEffect, useRef} from 'react';
 
-// Resolved from https://share.google/vyCqBODMoceXzttyP
-const YOUTUBE_AUDIO_VIDEO_ID = 'sz1QzZcjcto';
+const AUDIO_SRC = '/assets/aistudio/_________________1_mixed_84359302.mp3';
 
-// Volume levels (0-100) per slide requirement:
-// Slide 7 (حصاد الغراس - تكريم): very soft background bed
-// Slides 8 & 9 (لقطات من أجواء البرنامج -> نهاية العرض): very loud / full volume
-const SOFT_VOLUME = 5;
-const LOUD_VOLUME = 100;
+// The source file has 3.74s of pure silence (< -50dB) at the start.
+// Start and loop at 3.5s so playback begins immediately with no awkward silent gap.
+const LOOP_START_SEC = 3.5;
 
-interface YTPlayer {
-  playVideo: () => void;
-  pauseVideo: () => void;
-  stopVideo: () => void;
-  seekTo: (seconds: number, allowSeekAhead?: boolean) => void;
-  setVolume: (volume: number) => void;
-  getVolume: () => number;
-  mute: () => void;
-  unMute: () => void;
-  isMuted: () => boolean;
-  getPlayerState: () => number;
-  destroy: () => void;
-}
-
-interface YTNamespace {
-  Player: new (
-    el: HTMLElement,
-    config: {
-      height?: string | number;
-      width?: string | number;
-      videoId: string;
-      playerVars?: Record<string, string | number>;
-      events?: {
-        onReady?: (event: {target: YTPlayer}) => void;
-        onStateChange?: (event: {data: number; target: YTPlayer}) => void;
-        onError?: () => void;
-      };
-    },
-  ) => YTPlayer;
-  PlayerState: {
-    ENDED: number;
-    PLAYING: number;
-    PAUSED: number;
-    BUFFERING: number;
-    CUED: number;
-  };
-}
-
-declare global {
-  interface Window {
-    YT?: YTNamespace;
-    onYouTubeIframeAPIReady?: () => void;
-  }
-}
-
-let ytApiPromise: Promise<YTNamespace> | null = null;
-
-function loadYouTubeIframeApi(): Promise<YTNamespace> {
-  if (window.YT?.Player) {
-    return Promise.resolve(window.YT);
-  }
-  if (ytApiPromise) return ytApiPromise;
-
-  ytApiPromise = new Promise<YTNamespace>((resolve, reject) => {
-    const prevCallback = window.onYouTubeIframeAPIReady;
-    window.onYouTubeIframeAPIReady = () => {
-      prevCallback?.();
-      if (window.YT?.Player) {
-        resolve(window.YT);
-      } else {
-        reject(new Error('YouTube IFrame API unavailable'));
-      }
-    };
-
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[src="https://www.youtube.com/iframe_api"]',
-    );
-    if (!existing) {
-      const script = document.createElement('script');
-      script.src = 'https://www.youtube.com/iframe_api';
-      script.async = true;
-      script.onerror = () => {
-        ytApiPromise = null;
-        reject(new Error('Failed to load YouTube IFrame API'));
-      };
-      document.head.appendChild(script);
-    }
-  });
-
-  return ytApiPromise;
-}
+// Volume levels (0.0 - 1.0) per slide requirement:
+// Slide 7 (حصاد الغراس - تكريم): very soft background bed for TV so presenter stays clear
+// Slides 8 & 9 (لقطات من أجواء البرنامج -> نهاية العرض): full volume
+const SOFT_VOLUME = 0.05;
+const LOUD_VOLUME = 1.0;
 
 function getTargetVolume(slideId: number): number {
   if (slideId === 7) return SOFT_VOLUME;
@@ -102,13 +23,13 @@ interface BackgroundAudioProps {
 }
 
 export const BackgroundAudio: React.FC<BackgroundAudioProps> = ({currentSlideId}) => {
-  const hostRef = useRef<HTMLDivElement | null>(null);
-  const playerRef = useRef<YTPlayer | null>(null);
-  const isReadyRef = useRef(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
   const slideIdRef = useRef(currentSlideId);
   const fadeRafRef = useRef<number | null>(null);
   const currentVolRef = useRef(0);
   const hasStartedOnceRef = useRef(false);
+  const intentionalPauseRef = useRef(true);
+  const pendingSeekToStartRef = useRef(false);
 
   slideIdRef.current = currentSlideId;
 
@@ -119,19 +40,42 @@ export const BackgroundAudio: React.FC<BackgroundAudioProps> = ({currentSlideId}
     }
   };
 
+  const clampVolume = (vol: number) => Math.max(0, Math.min(1, vol));
+
+  const seekToStart = (audio: HTMLAudioElement) => {
+    if (audio.readyState >= 1) {
+      try {
+        audio.currentTime = LOOP_START_SEC;
+        pendingSeekToStartRef.current = false;
+      } catch {
+        pendingSeekToStartRef.current = true;
+      }
+    } else {
+      pendingSeekToStartRef.current = true;
+    }
+  };
+
+  const ensurePlayingAndLooping = (audio: HTMLAudioElement) => {
+    if (getTargetVolume(slideIdRef.current) <= 0) return;
+    intentionalPauseRef.current = false;
+    if (audio.paused) {
+      audio.play().catch(() => {
+        // Browser blocked autoplay; next user gesture will retry
+      });
+    }
+  };
+
   const fadeVolumeTo = (target: number, durationMs: number, onComplete?: () => void) => {
-    const player = playerRef.current;
-    if (!player || !isReadyRef.current) return;
+    const audio = audioRef.current;
+    if (!audio) return;
 
     cancelFade();
+    const safeTarget = clampVolume(target);
     const startVol = currentVolRef.current;
-    if (Math.abs(target - startVol) < 0.5) {
-      currentVolRef.current = target;
-      try {
-        player.setVolume(Math.round(target));
-      } catch {
-        // Ignore player errors
-      }
+
+    if (Math.abs(safeTarget - startVol) < 0.002) {
+      currentVolRef.current = safeTarget;
+      audio.volume = safeTarget;
       onComplete?.();
       return;
     }
@@ -141,13 +85,9 @@ export const BackgroundAudio: React.FC<BackgroundAudioProps> = ({currentSlideId}
       const t = Math.min(1, (now - startTime) / Math.max(1, durationMs));
       // Smooth ease-in-out curve
       const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-      const vol = startVol + (target - startVol) * eased;
+      const vol = clampVolume(startVol + (safeTarget - startVol) * eased);
       currentVolRef.current = vol;
-      try {
-        player.setVolume(Math.round(vol));
-      } catch {
-        // Ignore player errors
-      }
+      audio.volume = vol;
       if (t < 1) {
         fadeRafRef.current = requestAnimationFrame(step);
       } else {
@@ -159,117 +99,34 @@ export const BackgroundAudio: React.FC<BackgroundAudioProps> = ({currentSlideId}
   };
 
   const applySlideAudio = (slideId: number) => {
-    const player = playerRef.current;
-    if (!player || !isReadyRef.current) return;
+    const audio = audioRef.current;
+    if (!audio) return;
 
     const targetVol = getTargetVolume(slideId);
 
     if (targetVol > 0) {
-      try {
-        const state = player.getPlayerState();
-        const isPlaying = state === 1 || state === 3;
-        if (!hasStartedOnceRef.current) {
-          hasStartedOnceRef.current = true;
-          currentVolRef.current = 0;
-          player.setVolume(0);
-          player.seekTo(0, true);
-          player.unMute();
-          player.playVideo();
-        } else {
-          player.unMute();
-          if (!isPlaying) {
-            player.playVideo();
-          }
-        }
-      } catch {
-        // Ignore autoplay restrictions until user gesture retries
+      intentionalPauseRef.current = false;
+      if (!hasStartedOnceRef.current) {
+        hasStartedOnceRef.current = true;
+        currentVolRef.current = 0;
+        audio.volume = 0;
+        seekToStart(audio);
       }
+      ensurePlayingAndLooping(audio);
       const duration = targetVol >= LOUD_VOLUME ? 750 : 900;
       fadeVolumeTo(targetVol, duration);
     } else {
+      intentionalPauseRef.current = true;
       fadeVolumeTo(0, 500, () => {
-        try {
-          if (getTargetVolume(slideIdRef.current) === 0) {
-            player.pauseVideo();
-            player.seekTo(0, true);
-            hasStartedOnceRef.current = false;
-          }
-        } catch {
-          // Ignore
+        if (getTargetVolume(slideIdRef.current) === 0 && audioRef.current) {
+          intentionalPauseRef.current = true;
+          audioRef.current.pause();
+          seekToStart(audioRef.current);
+          hasStartedOnceRef.current = false;
         }
       });
     }
   };
-
-  // Mount hidden YouTube player once
-  useEffect(() => {
-    let mounted = true;
-
-    loadYouTubeIframeApi()
-      .then((YT) => {
-        if (!mounted || !hostRef.current) return;
-        const container = document.createElement('div');
-        hostRef.current.appendChild(container);
-
-        playerRef.current = new YT.Player(container, {
-          width: '200',
-          height: '200',
-          videoId: YOUTUBE_AUDIO_VIDEO_ID,
-          playerVars: {
-            autoplay: 0,
-            controls: 0,
-            disablekb: 1,
-            fs: 0,
-            modestbranding: 1,
-            playsinline: 1,
-            rel: 0,
-            loop: 1,
-            playlist: YOUTUBE_AUDIO_VIDEO_ID,
-            origin: window.location.origin,
-          },
-          events: {
-            onReady: () => {
-              if (!mounted) return;
-              isReadyRef.current = true;
-              try {
-                playerRef.current?.setVolume(0);
-              } catch {
-                // Ignore
-              }
-              if (getTargetVolume(slideIdRef.current) > 0) {
-                applySlideAudio(slideIdRef.current);
-              }
-            },
-            onStateChange: (event) => {
-              // Ensure seamless continuous playback through the end of Slide 9
-              if (event.data === YT.PlayerState.ENDED && getTargetVolume(slideIdRef.current) > 0) {
-                try {
-                  event.target.seekTo(0, true);
-                  event.target.playVideo();
-                } catch {
-                  // Ignore
-                }
-              }
-            },
-          },
-        });
-      })
-      .catch(() => {
-        // Ignore network/script load errors gracefully
-      });
-
-    return () => {
-      mounted = false;
-      cancelFade();
-      try {
-        playerRef.current?.destroy();
-      } catch {
-        // Ignore
-      }
-      playerRef.current = null;
-      isReadyRef.current = false;
-    };
-  }, []);
 
   // React to slide changes immediately
   useEffect(() => {
@@ -277,38 +134,115 @@ export const BackgroundAudio: React.FC<BackgroundAudioProps> = ({currentSlideId}
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentSlideId]);
 
-  // If browser blocked autoplay on direct refresh at Slide 7/8/9, retry on next user gesture
+  // Keep audio alive on user gestures (if autoplay was blocked) and tab visibility return
   useEffect(() => {
     const retryIfNeeded = () => {
+      const audio = audioRef.current;
       const targetVol = getTargetVolume(slideIdRef.current);
-      if (targetVol <= 0 || !isReadyRef.current || !playerRef.current) return;
-      try {
-        const state = playerRef.current.getPlayerState();
-        if (state !== 1 && state !== 3) {
-          playerRef.current.unMute();
-          playerRef.current.setVolume(Math.round(targetVol));
-          currentVolRef.current = targetVol;
-          playerRef.current.playVideo();
-          hasStartedOnceRef.current = true;
+      if (!audio || targetVol <= 0) return;
+      if (audio.paused) {
+        intentionalPauseRef.current = false;
+        if (!hasStartedOnceRef.current || audio.currentTime < LOOP_START_SEC - 0.5) {
+          seekToStart(audio);
         }
-      } catch {
-        // Ignore
+        audio.volume = currentVolRef.current;
+        audio
+          .play()
+          .then(() => {
+            hasStartedOnceRef.current = true;
+            if (getTargetVolume(slideIdRef.current) > 0) {
+              const target = getTargetVolume(slideIdRef.current);
+              fadeVolumeTo(target, target >= LOUD_VOLUME ? 750 : 900);
+            }
+          })
+          .catch(() => {
+            // Still blocked; keep waiting for next gesture
+          });
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        retryIfNeeded();
       }
     };
 
     window.addEventListener('pointerdown', retryIfNeeded, {capture: true});
     window.addEventListener('keydown', retryIfNeeded, {capture: true});
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     return () => {
       window.removeEventListener('pointerdown', retryIfNeeded, {capture: true});
       window.removeEventListener('keydown', retryIfNeeded, {capture: true});
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    const audio = audioRef.current;
+    return () => {
+      intentionalPauseRef.current = true;
+      cancelFade();
+      if (audio) {
+        audio.pause();
+      }
     };
   }, []);
 
+  const handleLoadedMetadata = () => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (pendingSeekToStartRef.current || audio.currentTime < LOOP_START_SEC - 0.5) {
+      seekToStart(audio);
+    }
+  };
+
+  const handleTimeUpdate = () => {
+    const audio = audioRef.current;
+    if (!audio || getTargetVolume(slideIdRef.current) <= 0) return;
+
+    // If native loop wrapped back to 0, skip the 3.5s leading silence immediately
+    if (audio.currentTime < LOOP_START_SEC - 0.5 && hasStartedOnceRef.current) {
+      seekToStart(audio);
+      return;
+    }
+
+    // Proactively restart slightly before EOF for a seamless endless loop
+    if (Number.isFinite(audio.duration) && audio.duration > LOOP_START_SEC + 1) {
+      if (audio.currentTime >= audio.duration - 0.25) {
+        seekToStart(audio);
+        ensurePlayingAndLooping(audio);
+      }
+    }
+  };
+
+  const handleEnded = () => {
+    const audio = audioRef.current;
+    if (!audio || getTargetVolume(slideIdRef.current) <= 0) return;
+    seekToStart(audio);
+    ensurePlayingAndLooping(audio);
+  };
+
+  const handlePause = () => {
+    const audio = audioRef.current;
+    if (!audio || intentionalPauseRef.current || getTargetVolume(slideIdRef.current) <= 0) return;
+    // Never let an unexpected pause leave the room silent during Slides 7-9
+    ensurePlayingAndLooping(audio);
+  };
+
   return (
-    <div
-      ref={hostRef}
+    <audio
+      ref={audioRef}
+      src={AUDIO_SRC}
+      loop
+      preload="auto"
       aria-hidden="true"
-      className="fixed -left-[9999px] -top-[9999px] w-[200px] h-[200px] opacity-0 pointer-events-none overflow-hidden"
+      className="hidden"
+      onLoadedMetadata={handleLoadedMetadata}
+      onTimeUpdate={handleTimeUpdate}
+      onEnded={handleEnded}
+      onPause={handlePause}
     />
   );
 };
